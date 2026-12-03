@@ -57,7 +57,7 @@ jobs:
           df -h
           free -h
 
-      - name: Sync OrangeFox
+      - name: Sync OrangeFox from pinned manifest
         shell: bash
         run: |
           set -euo pipefail
@@ -71,12 +71,22 @@ jobs:
           HEARTBEAT_PID=$!
           trap 'kill "$HEARTBEAT_PID" 2>/dev/null || true' EXIT
 
-          git clone https://gitlab.com/OrangeFox/sync.git "$GITHUB_WORKSPACE/ofox-sync"
-          cd "$GITHUB_WORKSPACE/ofox-sync"
+          # Create a temporary manifest repository from the pinned manifest
+          # so repo can sync to the exact revisions the rodin patches expect.
+          MANIFEST_REPO="$GITHUB_WORKSPACE/manifest-repo"
+          mkdir -p "$MANIFEST_REPO"
+          cd "$MANIFEST_REPO"
+          git init -q
+          git config user.email "ci@example.com"
+          git config user.name "CI"
+          cp "$GITHUB_WORKSPACE/device-tree/manifests/orangefox-fox_14.1-pinned.xml" default.xml
+          git add default.xml
+          git commit -q -m "OrangeFox 14.1 pinned manifest for rodin"
 
-          ./orangefox_sync.sh \
-            --branch "${{ inputs.branch || '14.1' }}" \
-            --path "$GITHUB_WORKSPACE/OrangeFox"
+          mkdir -p "$GITHUB_WORKSPACE/OrangeFox"
+          cd "$GITHUB_WORKSPACE/OrangeFox"
+          repo init -u "file://$MANIFEST_REPO" -m default.xml --no-clone-bundle
+          repo sync -c -j4 --force-sync --no-clone-bundle --prune
 
           kill "$HEARTBEAT_PID" 2>/dev/null || true
           trap - EXIT
@@ -98,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          rm -rf "$GITHUB_WORKSPACE/ofox-sync"
+          rm -rf "$GITHUB_WORKSPACE/manifest-repo"
 
           SWAPSIZE=12G \
             "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/.github/scripts/setup-swap.sh"
