@@ -209,12 +209,14 @@ jobs:
               for repo in "${NEBRASSY_REPOS[@]}"; do
                 if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
                   git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
+                  git -C "$TOP/$repo" clean -fdx
                 fi
               done
               # Re-bump to latest to capture rejects against the latest source.
               for repo in "${NEBRASSY_REPOS[@]}"; do
                 if [ -d "$TOP/$repo/.git" ]; then
                   git -C "$TOP/$repo" checkout -q "origin/android-14" || true
+                  git -C "$TOP/$repo" clean -fdx || true
                 fi
               done
               apply_with_reject() {
@@ -236,6 +238,7 @@ jobs:
               for repo in "${NEBRASSY_REPOS[@]}"; do
                 if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
                   git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
+                  git -C "$TOP/$repo" clean -fdx
                 fi
               done
             fi
