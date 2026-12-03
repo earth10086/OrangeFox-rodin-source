@@ -115,10 +115,17 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/OrangeFox"
           cd "$GITHUB_WORKSPACE/OrangeFox"
           repo init -u "file://$MANIFEST_REPO" -m default.xml --no-clone-bundle
-          repo sync -c -j4 --force-sync --no-clone-bundle --prune
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune
 
           kill "$HEARTBEAT_PID" 2>/dev/null || true
           trap - EXIT
+
+      - name: Clean temporary manifest repo after sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$GITHUB_WORKSPACE/manifest-repo"
+          df -h
 
       - name: Copy rodin device tree
         shell: bash
@@ -263,8 +270,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          rm -rf "$GITHUB_WORKSPACE/manifest-repo"
-
           SWAPSIZE=6G \
             "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/.github/scripts/setup-swap.sh"
 
@@ -340,6 +345,10 @@ jobs:
           echo "Freeing disk space after artifact upload..."
           rm -rf "$GITHUB_WORKSPACE/OrangeFox"
           rm -rf "$GITHUB_WORKSPACE/manifest-repo"
+          rm -rf "$GITHUB_WORKSPACE/adapt-results"
+          rm -f "$GITHUB_WORKSPACE/adapt-attempt.log"
+          rm -f "$GITHUB_WORKSPACE/orangefox-build.log"
+          rm -f "$GITHUB_WORKSPACE/updated-manifest.xml"
           df -h
 
       - name: Create GitHub Release
