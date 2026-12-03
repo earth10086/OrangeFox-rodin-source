@@ -195,7 +195,37 @@ jobs:
               echo "WARN: patches failed on latest OrangeFox, falling back to pinned manifest"
               cat "$GITHUB_WORKSPACE/adapt-attempt.log" || true
               ADAPT_FAILED=true
-              # Restore pinned revisions.
+
+              # Capture .rej files so we can adapt patches offline.
+              echo "Capturing patch conflicts with --reject ..."
+              mkdir -p "$GITHUB_WORKSPACE/adapt-results"
+              for repo in "${NEBRASSY_REPOS[@]}"; do
+                if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
+                  git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
+                fi
+              done
+              # Re-bump to latest to capture rejects against the latest source.
+              for repo in "${NEBRASSY_REPOS[@]}"; do
+                if [ -d "$TOP/$repo/.git" ]; then
+                  git -C "$TOP/$repo" checkout -q "origin/android-14" || true
+                fi
+              done
+              apply_with_reject() {
+                local repo="$1" patch="$2" label="$3"
+                echo "  $label"
+                git -C "$TOP/$repo" apply --whitespace=nowarn --reject "$TOP/device/xiaomi/rodin/$patch" > "$GITHUB_WORKSPACE/adapt-results/$label.log" 2>&1 || true
+              }
+              apply_with_reject hardware/interfaces patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch hardware-interfaces
+              apply_with_reject system/core patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch system-core
+              apply_with_reject build/make patches/build-make/rodin-complete.patch build-make
+              apply_with_reject bootable/recovery patches/bootable-recovery/rodin-complete.patch bootable-recovery
+              apply_with_reject bootable/recovery patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash
+              apply_with_reject system/update_engine patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch system-update-engine
+              apply_with_reject system/vold patches/system-vold/0001-vold-restore-orangefox-decryption-support.patch system-vold
+              apply_with_reject vendor/twrp patches/vendor-twrp/0001-twrp-fix-rodin-orangefox-build-configuration.patch vendor-twrp
+              find "$TOP" \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
+
+              # Restore pinned revisions for the fallback build.
               for repo in "${NEBRASSY_REPOS[@]}"; do
                 if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
                   git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
@@ -219,6 +249,14 @@ jobs:
           else
             echo "status=fallback" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Upload patch conflict details
+        if: steps.adapt.outputs.status == 'fallback'
+        uses: actions/upload-artifact@v4
+        with:
+          name: adapt-conflicts
+          path: adapt-results
+          if-no-files-found: warn
 
       - name: Prepare build environment
         shell: bash
