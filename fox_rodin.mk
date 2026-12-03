@@ -23,3 +23,8 @@ OF_STATUS_H := 104
 OF_STATUS_INDENT_LEFT := 72
 OF_STATUS_INDENT_RIGHT := 72
 OF_CLOCK_POS := 0
+
+# Rodin-calibrated haptic defaults (button, keyboard, action).
+# OrangeFox 14.1 reads these via OF_VIBRATION_DEFAULTS instead of hardcoding
+# them in data.cpp.
+OF_VIBRATION_DEFAULTS := 75,60,90

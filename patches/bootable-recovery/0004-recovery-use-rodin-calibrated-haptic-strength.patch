@@ -33,21 +33,6 @@
      } else {
          write_to_file(VIBRATOR_TIMEOUT_FILE, tout);
      }
---- a/data.cpp
-+++ b/data.cpp
-@@ -948,9 +948,9 @@
-   //[f/d]
-  
- #ifndef TW_NO_HAPTICS
--	mPersist.SetValue("tw_button_vibrate", "40");
--	mPersist.SetValue("tw_keyboard_vibrate", "40");
--	mPersist.SetValue("tw_action_vibrate", "160");
-+	mPersist.SetValue("tw_button_vibrate", "75");
-+	mPersist.SetValue("tw_keyboard_vibrate", "60");
-+	mPersist.SetValue("tw_action_vibrate", "90");
- 	mConst.SetValue("tw_disable_haptics", "0");
- #else
- 	LOGINFO("TW_NO_HAPTICS := true\n");
 --- a/gui/theme/portrait_hdpi/pages/settings.xml
 +++ b/gui/theme/portrait_hdpi/pages/settings.xml
 @@ -592,7 +592,7 @@
