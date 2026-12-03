@@ -295,7 +295,7 @@ jobs:
           fi
 
       - name: Upload patch conflict details
-        if: steps.adapt.outputs.status == 'fallback'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: adapt-conflicts
