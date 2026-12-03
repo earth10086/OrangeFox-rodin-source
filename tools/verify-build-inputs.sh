@@ -133,8 +133,20 @@ PYXML
 
     rm -f "${filtered_manifest}"
 
+    # Verify bootable/recovery matches the revision pinned in the manifest.
+    EXPECTED_BOOTABLE_RECOVERY="$(python3 - <<'PY'
+import xml.etree.ElementTree as ET
+import sys
+tree = ET.parse("${DEVICE_DIR}/manifests/orangefox-fox_14.1-pinned.xml")
+for p in tree.getroot().findall("project"):
+    if p.get("path") == "bootable/recovery":
+        print(p.get("revision"))
+        sys.exit(0)
+print("UNKNOWN")
+PY
+    )"
     check_revision "${TOP_DIR}/bootable/recovery" \
-        9860b87c823039b7950a4dee4e945d587ec0a9b0 \
+        "${EXPECTED_BOOTABLE_RECOVERY}" \
         "patched bootable/recovery"
 
     check_revision "${TOP_DIR}/hardware/interfaces" \

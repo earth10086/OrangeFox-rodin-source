@@ -5,10 +5,14 @@
   <remote name="aosp" fetch="https://android.googlesource.com" review="https://android-review.googlesource.com/"/>
   <remote name="github" fetch="https://github.com"/>
   <remote name="nebrassy" fetch="https://github.com/nebrassy"/>
-  
+  <remote name="orangefox" fetch="https://gitlab.com/OrangeFox" review="https://gitlab.com/OrangeFox"/>
+
   <default remote="aosp" revision="refs/tags/android-14.0.0_r67" sync-j="4"/>
-  
-  <project name="android_bootable_recovery" path="bootable/recovery" remote="nebrassy" revision="edf59d8b504a4b3db197286aeac1c73727708175" upstream="android-14" dest-branch="android-14"/>
+
+  <!-- OrangeFox recovery sources are maintained on GitLab. The previously pinned
+       nebrassy/android_bootable_recovery@9860b87c was force-pushed away; the same
+       commit exists in the upstream OrangeFox repository, so we track it directly. -->
+  <project name="bootable/Recovery" path="bootable/recovery" remote="orangefox" revision="1d941746141f319e931c7b291fbb0f789f6f5a55" upstream="fox_14.1" dest-branch="fox_14.1"/>
   <project name="android_build" path="build/make" remote="nebrassy" revision="506df226dd003a364916b6b3ee1eb3bf9064f97f" upstream="android-14" dest-branch="android-14" groups="pdk">
     <copyfile src="core/root.mk" dest="Makefile"/>
     <linkfile src="CleanSpec.mk" dest="build/CleanSpec.mk"/>

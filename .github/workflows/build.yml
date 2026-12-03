@@ -146,8 +146,12 @@ jobs:
           set -uo pipefail
 
           TOP="$GITHUB_WORKSPACE/OrangeFox"
+
+          # bootable/recovery comes from the OrangeFox GitLab repository and tracks
+          # the fox_14.1 branch. All other patched projects come from nebrassy's
+          # android-14 GitHub forks.
+          ORANGEFOX_REPO="bootable/recovery"
           NEBRASSY_REPOS=(
-            bootable/recovery
             build/make
             build/soong
             cts
@@ -168,95 +172,74 @@ jobs:
 
           # Save the pinned revisions so we can fall back if latest breaks.
           declare -A PINNED_SHA
-          for repo in "${NEBRASSY_REPOS[@]}"; do
+          for repo in "$ORANGEFOX_REPO" "${NEBRASSY_REPOS[@]}"; do
             if [ -d "$TOP/$repo/.git" ]; then
               PINNED_SHA[$repo]="$(git -C "$TOP/$repo" rev-parse HEAD)"
             fi
           done
 
-          # Try bumping every nebrassy repo to the current android-14 HEAD.
-          BUMP_OK=true
-          for repo in "${NEBRASSY_REPOS[@]}"; do
-            if [ ! -d "$TOP/$repo/.git" ]; then
-              continue
-            fi
-            REMOTE_NAME="$(git -C "$TOP/$repo" remote | head -n1)"
-            if [ -z "$REMOTE_NAME" ]; then
-              echo "WARN: no remote configured for $repo"
-              BUMP_OK=false
-              break
-            fi
-            echo "Fetching latest android-14 for $repo from remote '$REMOTE_NAME'..."
-            if ! git -C "$TOP/$repo" fetch "$REMOTE_NAME" android-14 --depth=1; then
-              echo "WARN: failed to fetch $repo"
-              BUMP_OK=false
-              break
-            fi
-            if ! git -C "$TOP/$repo" checkout -q "$REMOTE_NAME/android-14"; then
-              echo "WARN: failed to checkout $repo"
-              BUMP_OK=false
-              break
-            fi
-          done
-
           ADAPT_FAILED=false
-          if [ "$BUMP_OK" = true ]; then
+
+          # Bump OrangeFox bootable/recovery to the latest fox_14.1 HEAD.
+          echo "Fetching latest fox_14.1 for $ORANGEFOX_REPO from OrangeFox GitLab..."
+          OF_REMOTE="$(git -C "$TOP/$ORANGEFOX_REPO" remote | head -n1)"
+          if [ -z "$OF_REMOTE" ]; then
+            echo "WARN: no remote configured for $ORANGEFOX_REPO"
+            ADAPT_FAILED=true
+          elif ! git -C "$TOP/$ORANGEFOX_REPO" fetch "$OF_REMOTE" fox_14.1 --depth=1; then
+            echo "WARN: failed to fetch $ORANGEFOX_REPO"
+            ADAPT_FAILED=true
+          elif ! git -C "$TOP/$ORANGEFOX_REPO" checkout -q "$OF_REMOTE/fox_14.1"; then
+            echo "WARN: failed to checkout $ORANGEFOX_REPO"
+            ADAPT_FAILED=true
+          fi
+
+          # Bump every nebrassy repo to the current android-14 HEAD.
+          if [ "$ADAPT_FAILED" = false ]; then
+            for repo in "${NEBRASSY_REPOS[@]}"; do
+              if [ ! -d "$TOP/$repo/.git" ]; then
+                continue
+              fi
+              REMOTE_NAME="$(git -C "$TOP/$repo" remote | head -n1)"
+              if [ -z "$REMOTE_NAME" ]; then
+                echo "WARN: no remote configured for $repo"
+                ADAPT_FAILED=true
+                break
+              fi
+              echo "Fetching latest android-14 for $repo from remote '$REMOTE_NAME'..."
+              if ! git -C "$TOP/$repo" fetch "$REMOTE_NAME" android-14 --depth=1; then
+                echo "WARN: failed to fetch $repo"
+                ADAPT_FAILED=true
+                break
+              fi
+              if ! git -C "$TOP/$repo" checkout -q "$REMOTE_NAME/android-14"; then
+                echo "WARN: failed to checkout $repo"
+                ADAPT_FAILED=true
+                break
+              fi
+            done
+          fi
+
+          if [ "$ADAPT_FAILED" = false ]; then
             echo "Trying to apply rodin patches against latest OrangeFox..."
             if "$TOP/device/xiaomi/rodin/tools/apply-orangefox-patches.sh" "$TOP" > "$GITHUB_WORKSPACE/adapt-attempt.log" 2>&1; then
               echo "Patches applied cleanly to latest OrangeFox"
             else
-              echo "WARN: patches failed on latest OrangeFox, falling back to pinned manifest"
+              echo "WARN: patches failed on latest OrangeFox"
               cat "$GITHUB_WORKSPACE/adapt-attempt.log" || true
               ADAPT_FAILED=true
-
-              # Capture .rej files so we can adapt patches offline.
-              echo "Capturing patch conflicts with --reject ..."
-              mkdir -p "$GITHUB_WORKSPACE/adapt-results"
-              for repo in "${NEBRASSY_REPOS[@]}"; do
-                if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
-                  git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
-                  git -C "$TOP/$repo" clean -fdx
-                fi
-              done
-              # Re-bump to latest to capture rejects against the latest source.
-              for repo in "${NEBRASSY_REPOS[@]}"; do
-                if [ -d "$TOP/$repo/.git" ]; then
-                  LATEST_REMOTE="$(git -C "$TOP/$repo" remote | head -n1)"
-                  git -C "$TOP/$repo" checkout -q "${LATEST_REMOTE}/android-14" || true
-                  git -C "$TOP/$repo" clean -fdx || true
-                fi
-              done
-              apply_with_reject() {
-                local repo="$1" patch="$2" label="$3"
-                echo "  $label"
-                git -C "$TOP/$repo" apply --whitespace=nowarn --reject "$TOP/device/xiaomi/rodin/$patch" > "$GITHUB_WORKSPACE/adapt-results/$label.log" 2>&1 || true
-              }
-              apply_with_reject hardware/interfaces patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch hardware-interfaces
-              apply_with_reject system/core patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch system-core
-              apply_with_reject build/make patches/build-make/rodin-complete.patch build-make
-              apply_with_reject bootable/recovery patches/bootable-recovery/rodin-complete.patch bootable-recovery
-              apply_with_reject bootable/recovery patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash
-              apply_with_reject system/update_engine patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch system-update-engine
-              apply_with_reject system/vold patches/system-vold/0001-vold-restore-orangefox-decryption-support.patch system-vold
-              apply_with_reject vendor/twrp patches/vendor-twrp/0001-twrp-fix-rodin-orangefox-build-configuration.patch vendor-twrp
-              find "$TOP" \
-                \( -path "$TOP/external" -o -path "$TOP/prebuilts" -o -path "$TOP/.repo" \) -prune -o \
-                \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
-
-              # Restore pinned revisions for the fallback build.
-              for repo in "${NEBRASSY_REPOS[@]}"; do
-                if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
-                  git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
-                  git -C "$TOP/$repo" clean -fdx
-                fi
-              done
             fi
-          else
-            echo "WARN: could not fetch latest for all nebrassy repos, using pinned manifest"
-            ADAPT_FAILED=true
           fi
 
           if [ "$ADAPT_FAILED" = true ]; then
+            echo "Falling back to pinned manifest revisions..."
+            for repo in "$ORANGEFOX_REPO" "${NEBRASSY_REPOS[@]}"; do
+              if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
+                git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
+                git -C "$TOP/$repo" clean -fdx
+              fi
+            done
+
             echo "Trying to apply rodin patches against pinned manifest..."
             if "$TOP/device/xiaomi/rodin/tools/apply-orangefox-patches.sh" "$TOP" > "$GITHUB_WORKSPACE/adapt-pinned.log" 2>&1; then
               echo "Patches applied cleanly to pinned manifest"
@@ -269,11 +252,11 @@ jobs:
                 echo "  $label"
                 git -C "$TOP/$repo" apply --whitespace=nowarn --reject "$TOP/device/xiaomi/rodin/$patch" > "$GITHUB_WORKSPACE/adapt-results/$label-pinned.log" 2>&1 || true
               }
+              apply_with_reject "$ORANGEFOX_REPO" patches/bootable-recovery/rodin-complete.patch bootable-recovery-pinned
+              apply_with_reject "$ORANGEFOX_REPO" patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash-pinned
               apply_with_reject hardware/interfaces patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch hardware-interfaces-pinned
               apply_with_reject system/core patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch system-core-pinned
               apply_with_reject build/make patches/build-make/rodin-complete.patch build-make-pinned
-              apply_with_reject bootable/recovery patches/bootable-recovery/rodin-complete.patch bootable-recovery-pinned
-              apply_with_reject bootable/recovery patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash-pinned
               apply_with_reject system/update_engine patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch system-update-engine-pinned
               apply_with_reject system/vold patches/system-vold/0001-vold-restore-orangefox-decryption-support.patch system-vold-pinned
               apply_with_reject vendor/twrp patches/vendor-twrp/0001-twrp-fix-rodin-orangefox-build-configuration.patch vendor-twrp-pinned
@@ -285,8 +268,7 @@ jobs:
             fi
           fi
 
-          # Persist a new pinned manifest only if adaptation succeeded.
-          if [ "$ADAPT_FAILED" = false ] && [ "$BUMP_OK" = true ]; then
+          if [ "$ADAPT_FAILED" = false ]; then
             echo "status=success" >> "$GITHUB_OUTPUT"
             cd "$TOP"
             repo manifest -r -o "$GITHUB_WORKSPACE/updated-manifest.xml"
@@ -344,7 +326,7 @@ jobs:
           git config user.name "OrangeFox Adapt Bot"
           git add manifests/orangefox-fox_14.1-pinned.xml
           git commit \
-            -m "manifests: auto-bump OrangeFox 14.1 pinned baseline to latest nebrassy/android-14" \
+            -m "manifests: auto-bump OrangeFox 14.1 pinned baseline to latest fox_14.1" \
             -m "Generated by build.yml auto-adapt step. Rodin patches applied cleanly; manifest is now fixed to this version." || true
           git push origin HEAD:main || true
 
