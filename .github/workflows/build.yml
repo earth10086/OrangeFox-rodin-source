@@ -239,7 +239,9 @@ jobs:
               apply_with_reject system/update_engine patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch system-update-engine
               apply_with_reject system/vold patches/system-vold/0001-vold-restore-orangefox-decryption-support.patch system-vold
               apply_with_reject vendor/twrp patches/vendor-twrp/0001-twrp-fix-rodin-orangefox-build-configuration.patch vendor-twrp
-              find "$TOP" \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
+              find "$TOP" \
+                \( -path "$TOP/external" -o -path "$TOP/prebuilts" -o -path "$TOP/.repo" \) -prune -o \
+                \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
 
               # Restore pinned revisions for the fallback build.
               for repo in "${NEBRASSY_REPOS[@]}"; do
@@ -275,7 +277,10 @@ jobs:
               apply_with_reject system/update_engine patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch system-update-engine-pinned
               apply_with_reject system/vold patches/system-vold/0001-vold-restore-orangefox-decryption-support.patch system-vold-pinned
               apply_with_reject vendor/twrp patches/vendor-twrp/0001-twrp-fix-rodin-orangefox-build-configuration.patch vendor-twrp-pinned
-              find "$TOP" \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
+              find "$TOP" \
+                \( -path "$TOP/external" -o -path "$TOP/prebuilts" -o -path "$TOP/.repo" \) -prune -o \
+                \( -name "*.rej" -o -name "*.orig" \) -exec cp -v {} "$GITHUB_WORKSPACE/adapt-results/" \;
+              echo "status=fallback" >> "$GITHUB_OUTPUT"
               exit 1
             fi
           fi
