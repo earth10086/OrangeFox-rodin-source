@@ -349,7 +349,7 @@ jobs:
           git push origin HEAD:main || true
 
       - name: Collect artifacts
-        if: always()
+        if: success()
         shell: bash
         run: |
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
@@ -367,7 +367,7 @@ jobs:
           cp -v "$GITHUB_WORKSPACE/adapt-attempt.log" "$GITHUB_WORKSPACE/artifacts/" || true
 
       - name: Upload artifacts
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: orangefox-rodin-release
@@ -375,7 +375,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Clean build tree to free runner disk
-        if: always()
+        if: success()
         shell: bash
         run: |
           set -euo pipefail
