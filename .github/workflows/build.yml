@@ -3,10 +3,6 @@ name: OrangeFox Recovery
 on:
   workflow_dispatch:
     inputs:
-      branch:
-        description: OrangeFox sync branch
-        required: true
-        default: "14.1"
       runner:
         description: Runner label
         required: true
@@ -29,6 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: device-tree
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install host packages
         shell: bash
@@ -103,6 +100,94 @@ jobs:
             "$GITHUB_WORKSPACE/device-tree/" \
             "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/"
 
+      - name: Auto-adapt rodin patches to latest OrangeFox
+        id: adapt
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          TOP="$GITHUB_WORKSPACE/OrangeFox"
+          NEBRASSY_REPOS=(
+            bootable/recovery
+            build/make
+            build/soong
+            cts
+            device/qcom/twrp-common
+            external/icu
+            external/libchrome
+            external/libxml2
+            external/sqlite
+            hardware/interfaces
+            system/core
+            system/extras
+            system/libhidl
+            system/security
+            system/update_engine
+            system/vold
+            vendor/twrp
+          )
+
+          # Save the pinned revisions so we can fall back if latest breaks.
+          declare -A PINNED_SHA
+          for repo in "${NEBRASSY_REPOS[@]}"; do
+            if [ -d "$TOP/$repo/.git" ]; then
+              PINNED_SHA[$repo]="$(git -C "$TOP/$repo" rev-parse HEAD)"
+            fi
+          done
+
+          # Try bumping every nebrassy repo to the current android-14 HEAD.
+          BUMP_OK=true
+          for repo in "${NEBRASSY_REPOS[@]}"; do
+            if [ ! -d "$TOP/$repo/.git" ]; then
+              continue
+            fi
+            echo "Fetching latest android-14 for $repo..."
+            if ! git -C "$TOP/$repo" fetch origin android-14 --depth=1; then
+              echo "WARN: failed to fetch $repo"
+              BUMP_OK=false
+              break
+            fi
+            if ! git -C "$TOP/$repo" checkout -q "origin/android-14"; then
+              echo "WARN: failed to checkout $repo"
+              BUMP_OK=false
+              break
+            fi
+          done
+
+          ADAPT_FAILED=false
+          if [ "$BUMP_OK" = true ]; then
+            echo "Trying to apply rodin patches against latest OrangeFox..."
+            if "$TOP/device/xiaomi/rodin/tools/apply-orangefox-patches.sh" "$TOP" > "$GITHUB_WORKSPACE/adapt-attempt.log" 2>&1; then
+              echo "Patches applied cleanly to latest OrangeFox"
+            else
+              echo "WARN: patches failed on latest OrangeFox, falling back to pinned manifest"
+              cat "$GITHUB_WORKSPACE/adapt-attempt.log" || true
+              ADAPT_FAILED=true
+              # Restore pinned revisions.
+              for repo in "${NEBRASSY_REPOS[@]}"; do
+                if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
+                  git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
+                fi
+              done
+            fi
+          else
+            echo "WARN: could not fetch latest for all nebrassy repos, using pinned manifest"
+            ADAPT_FAILED=true
+          fi
+
+          if [ "$ADAPT_FAILED" = true ]; then
+            "$TOP/device/xiaomi/rodin/tools/apply-orangefox-patches.sh" "$TOP"
+          fi
+
+          # Persist a new pinned manifest only if adaptation succeeded.
+          if [ "$ADAPT_FAILED" = false ] && [ "$BUMP_OK" = true ]; then
+            echo "status=success" >> "$GITHUB_OUTPUT"
+            cd "$TOP"
+            repo manifest -r -o "$GITHUB_WORKSPACE/updated-manifest.xml"
+          else
+            echo "status=fallback" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Prepare build environment
         shell: bash
         run: |
@@ -116,15 +201,6 @@ jobs:
           df -h
           free -h
 
-      - name: Apply and verify rodin source patches
-        shell: bash
-        working-directory: ${{ github.workspace }}/OrangeFox
-        run: |
-          set -euo pipefail
-
-          device/xiaomi/rodin/tools/apply-orangefox-patches.sh \
-            "$GITHUB_WORKSPACE/OrangeFox"
-
       - name: Build all OrangeFox release variants
         shell: bash
         working-directory: ${{ github.workspace }}/OrangeFox
@@ -137,6 +213,29 @@ jobs:
 
           device/xiaomi/rodin/build-release.sh \
             2>&1 | tee "$GITHUB_WORKSPACE/orangefox-build.log"
+
+      - name: Commit updated manifest if adaptation succeeded
+        if: steps.adapt.outputs.status == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          UPDATED="$GITHUB_WORKSPACE/updated-manifest.xml"
+          if [ ! -s "$UPDATED" ]; then
+            echo "No updated manifest to commit" >&2
+            exit 1
+          fi
+
+          cd "$GITHUB_WORKSPACE/device-tree"
+          cp "$UPDATED" manifests/orangefox-fox_14.1-pinned.xml
+          git config user.email "ci@example.com"
+          git config user.name "OrangeFox Adapt Bot"
+          git add manifests/orangefox-fox_14.1-pinned.xml
+          git commit -m "manifests: auto-bump OrangeFox 14.1 pinned baseline to latest nebrassy/android-14
+
+Generated by build.yml auto-adapt step.
+Rodin patches applied cleanly; manifest is now fixed to this version." || true
+          git push origin HEAD:main || true
 
       - name: Collect artifacts
         if: always()
@@ -154,6 +253,7 @@ jobs:
           fi
 
           cp -v "$GITHUB_WORKSPACE/orangefox-build.log" "$GITHUB_WORKSPACE/artifacts/" || true
+          cp -v "$GITHUB_WORKSPACE/adapt-attempt.log" "$GITHUB_WORKSPACE/artifacts/" || true
 
       - name: Upload artifacts
         if: always()
