@@ -27,6 +27,23 @@ jobs:
           path: device-tree
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Free disk space on GitHub-hosted runner
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Show runner resources after cleanup
+        shell: bash
+        run: |
+          df -h
+          free -h
+
       - name: Install host packages
         shell: bash
         run: |
@@ -210,7 +227,7 @@ jobs:
 
           rm -rf "$GITHUB_WORKSPACE/manifest-repo"
 
-          SWAPSIZE=12G \
+          SWAPSIZE=6G \
             "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/.github/scripts/setup-swap.sh"
 
           df -h
