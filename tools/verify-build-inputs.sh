@@ -183,7 +183,7 @@ check_size "${DEVICE_DIR}/prebuilt/dtbo.img" 8388608
 check_size "${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb" 444841
 check_sha256 "${DEVICE_DIR}/prebuilt/kernel" 55caa83bf1dd1ab5e34521f1faa18532a6110a065123577a1a62d80ee5178569
 check_sha256 "${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb" 38369239c984fc191e36d043d19ccbea4c1cd09ee6c80f8646d9493f650a30ae
-check_sha256 "${DEVICE_DIR}/prebuilt/unified/vendor_ramdisk00" dda9762619ee1cbe3019735103ddd25c62ebd9d2431e991303d5855520d93389
+check_sha256 "${DEVICE_DIR}/prebuilt/unified/vendor_ramdisk00" 9c71523cf7ee265dbd90564a7e4f28e9fc0030ac72c0f0145abc2320c861b5a6
 check_size "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 15341278
 check_size "${DEVICE_DIR}/prebuilt/aosp/bootconfig" 149
 check_sha256 "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 44713e36fb3dc9ec6d50c71570a43be1fafe1260cd5cc090f565e670983bd0b3

@@ -11,10 +11,17 @@ on:
         description: Runner label
         required: true
         default: "ubuntu-latest"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  actions: read
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 720
 
     steps:
@@ -33,7 +40,7 @@ jobs:
             git gnupg gperf imagemagick lib32ncurses-dev lib32readline-dev \
             lib32z1-dev libelf-dev liblz4-tool libncurses-dev libsdl1.2-dev \
             libssl-dev libxml2 libxml2-utils lz4 pngcrush rsync schedtool \
-            squashfs-tools unzip xsltproc zip zlib1g-dev mkbootimg
+            squashfs-tools unzip xsltproc zip zlib1g-dev mkbootimg zstd
 
       - name: Install repo tool
         shell: bash
@@ -68,7 +75,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/ofox-sync"
 
           ./orangefox_sync.sh \
-            --branch "${{ inputs.branch }}" \
+            --branch "${{ inputs.branch || '14.1' }}" \
             --path "$GITHUB_WORKSPACE/OrangeFox"
 
           kill "$HEARTBEAT_PID" 2>/dev/null || true
@@ -102,26 +109,23 @@ jobs:
       - name: Apply and verify rodin source patches
         shell: bash
         working-directory: ${{ github.workspace }}/OrangeFox
-        env:
-          RODIN_FIRMWARE_VARIANT: india
         run: |
           set -euo pipefail
 
           device/xiaomi/rodin/tools/apply-orangefox-patches.sh \
             "$GITHUB_WORKSPACE/OrangeFox"
 
-      - name: Build system-compatible OrangeFox
+      - name: Build all OrangeFox release variants
         shell: bash
         working-directory: ${{ github.workspace }}/OrangeFox
         env:
-          RODIN_FIRMWARE_VARIANT: india
           GOMEMLIMIT: "3GiB"
           _JAVA_OPTIONS: "-Xmx3g"
           USE_CCACHE: "0"
         run: |
           set -eo pipefail
 
-          device/xiaomi/rodin/build-lowmem.sh vendorbootimage \
+          device/xiaomi/rodin/build-release.sh \
             2>&1 | tee "$GITHUB_WORKSPACE/orangefox-build.log"
 
       - name: Collect artifacts
@@ -135,7 +139,7 @@ jobs:
             find "$PRODUCT" \
               -maxdepth 1 \
               -type f \
-              \( -name "*.img" -o -name "*.zip" -o -name "*.txt" \) \
+              \( -name "OrangeFox-*.img" -o -name "*.txt" \) \
               -exec cp -v {} "$GITHUB_WORKSPACE/artifacts/" \;
           fi
 
@@ -145,6 +149,27 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: orangefox-rodin-india
+          name: orangefox-rodin-release
           path: artifacts
           if-no-files-found: warn
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/OrangeFox-*.img
+          body: |
+            OrangeFox for Xiaomi rodin (Redmi Turbo 4 / POCO X7 Pro)
+            HyperOS4 unified PLATFORM baseline.
+
+            Images:
+            - `OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-ENABLED.img`
+            - `OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-DISABLED.img`
+            - `OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-ENABLED.img`
+            - `OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-DISABLED.img`
+
+            Flash to your current active slot:
+            ```
+            fastboot flash vendor_boot_a OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-ENABLED.img
+            fastboot reboot recovery
+            ```
