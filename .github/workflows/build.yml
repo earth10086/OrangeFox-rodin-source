@@ -38,6 +38,8 @@ jobs:
             lib32z1-dev libelf-dev libncurses-dev \
             libssl-dev libxml2-utils lz4 pngcrush rsync schedtool \
             squashfs-tools unzip xsltproc zip zlib1g-dev mkbootimg zstd
+          sudo apt-get clean
+          df -h
 
       - name: Install repo tool
         shell: bash
@@ -53,6 +55,19 @@ jobs:
         run: |
           df -h
           free -h
+
+      - name: Clean old workspace to avoid disk full
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Cleaning old OrangeFox workspace and build outputs..."
+          rm -rf "$GITHUB_WORKSPACE/OrangeFox"
+          rm -rf "$GITHUB_WORKSPACE/manifest-repo"
+          rm -rf "$GITHUB_WORKSPACE/artifacts"
+          rm -f "$GITHUB_WORKSPACE/updated-manifest.xml"
+          rm -f "$GITHUB_WORKSPACE/orangefox-build.log"
+          rm -f "$GITHUB_WORKSPACE/adapt-attempt.log"
+          df -h
 
       - name: Sync OrangeFox from pinned manifest
         shell: bash
@@ -261,6 +276,16 @@ jobs:
           name: orangefox-rodin-release
           path: artifacts
           if-no-files-found: warn
+
+      - name: Clean build tree to free runner disk
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Freeing disk space after artifact upload..."
+          rm -rf "$GITHUB_WORKSPACE/OrangeFox"
+          rm -rf "$GITHUB_WORKSPACE/manifest-repo"
+          df -h
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
