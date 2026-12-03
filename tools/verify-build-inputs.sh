@@ -134,7 +134,7 @@ PYXML
     rm -f "${filtered_manifest}"
 
     # Verify bootable/recovery matches the revision pinned in the manifest.
-    EXPECTED_BOOTABLE_RECOVERY="$(python3 - <<'PY'
+    EXPECTED_BOOTABLE_RECOVERY="$(python3 - <<PY
 import xml.etree.ElementTree as ET
 import sys
 tree = ET.parse("${DEVICE_DIR}/manifests/orangefox-fox_14.1-pinned.xml")
