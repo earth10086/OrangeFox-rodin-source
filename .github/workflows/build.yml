@@ -63,7 +63,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/bin"
-          curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          # Pin to the latest repo launcher (2.74) to avoid the
+          # "A new version of repo is available" warning and to get --depth support.
+          curl -L https://raw.githubusercontent.com/GerritCodeReview/git-repo/v2.74/repo \
+            -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
 
           # Remove any preinstalled old repo so our downloaded copy is the only
