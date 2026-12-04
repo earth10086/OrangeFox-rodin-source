@@ -80,6 +80,18 @@ jobs:
           echo "Active repo tool: $(command -v repo)"
           grep "^VERSION" "$(command -v repo)" || true
 
+      - name: Clear stale caches after repo install
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Clearing stale caches to avoid old repo state or disk bloat..."
+          rm -rf \
+            "$HOME/.repo-cache" \
+            "$HOME/.repocache" \
+            "$HOME/.cache" \
+            "$HOME/.ccache"
+          df -h
+
       - name: Show runner resources
         shell: bash
         run: |
