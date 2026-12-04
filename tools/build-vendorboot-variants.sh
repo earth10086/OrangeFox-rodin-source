@@ -27,12 +27,21 @@ HOS_DISABLED="${PRODUCT_OUT}/OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-DISABLED.img
 AOSP_ENABLED="${PRODUCT_OUT}/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-ENABLED.img"
 AOSP_DISABLED="${PRODUCT_OUT}/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-DISABLED.img"
 
-for builder in "$HOS_BUILDER" "$AOSP_BUILDER"; do
+BUILD_AOSP="${RODIN_BUILD_AOSP_VARIANTS:-1}"
+
+for builder in "$HOS_BUILDER"; do
     test -x "$builder" || {
         echo "missing builder: $builder" >&2
         exit 1
     }
 done
+
+if [ "$BUILD_AOSP" = "1" ]; then
+    test -x "$AOSP_BUILDER" || {
+        echo "missing builder: $AOSP_BUILDER" >&2
+        exit 1
+    }
+fi
 
 echo "===== UNIFIED HOS / AVB ENABLED ====="
 RODIN_AVB_MODE=enabled \
@@ -43,15 +52,17 @@ echo "===== UNIFIED HOS / AVB DISABLED ====="
 RODIN_AVB_MODE=disabled \
 "$HOS_BUILDER" "$PRODUCT_OUT" "$HOS_DISABLED"
 
-echo
-echo "===== AOSP / AVB ENABLED ====="
-RODIN_AVB_MODE=enabled \
-"$AOSP_BUILDER" "$PRODUCT_OUT" "$AOSP_ENABLED"
+if [ "$BUILD_AOSP" = "1" ]; then
+    echo
+    echo "===== AOSP / AVB ENABLED ====="
+    RODIN_AVB_MODE=enabled \
+    "$AOSP_BUILDER" "$PRODUCT_OUT" "$AOSP_ENABLED"
 
-echo
-echo "===== AOSP / AVB DISABLED ====="
-RODIN_AVB_MODE=disabled \
-"$AOSP_BUILDER" "$PRODUCT_OUT" "$AOSP_DISABLED"
+    echo
+    echo "===== AOSP / AVB DISABLED ====="
+    RODIN_AVB_MODE=disabled \
+    "$AOSP_BUILDER" "$PRODUCT_OUT" "$AOSP_DISABLED"
+fi
 
 # Keep the ordinary output pointed at the universal HOS AVB-enabled image.
 cp -fp "$HOS_ENABLED" "${PRODUCT_OUT}/vendor_boot.img"
@@ -62,15 +73,26 @@ md5sum "${PRODUCT_OUT}/OrangeFox-R12.0-Unofficial-rodin.img" \
 
 echo
 echo "============================================================"
-echo " RODIN ORANGEFOX — FOUR VARIANTS COMPLETE"
+if [ "$BUILD_AOSP" = "1" ]; then
+    echo " RODIN ORANGEFOX — FOUR VARIANTS COMPLETE"
+else
+    echo " RODIN ORANGEFOX — HOS VARIANTS COMPLETE"
+fi
 echo "============================================================"
 
-for image in \
-    "$HOS_ENABLED" \
-    "$HOS_DISABLED" \
-    "$AOSP_ENABLED" \
-    "$AOSP_DISABLED"; do
+IMAGES=(
+    "$HOS_ENABLED"
+    "$HOS_DISABLED"
+)
 
+if [ "$BUILD_AOSP" = "1" ]; then
+    IMAGES+=(
+        "$AOSP_ENABLED"
+        "$AOSP_DISABLED"
+    )
+fi
+
+for image in "${IMAGES[@]}"; do
     test -f "$image" || {
         echo "missing output: $image" >&2
         exit 1

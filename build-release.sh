@@ -111,12 +111,19 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 echo
-echo "===== BUILD ALL FOUR VENDOR_BOOT VARIANTS ====="
+BUILD_AOSP="${RODIN_BUILD_AOSP_VARIANTS:-1}"
+
+echo
+if [ "$BUILD_AOSP" = "1" ]; then
+    echo "===== BUILD ALL FOUR VENDOR_BOOT VARIANTS ====="
+else
+    echo "===== BUILD HOS VENDOR_BOOT VARIANTS ====="
+fi
 "$REPO/tools/build-vendorboot-variants.sh" "$PRODUCT_OUT"
 rc=$?
 
 if [ "$rc" -ne 0 ]; then
-    echo "ERROR: four-variant build failed"
+    echo "ERROR: vendor_boot variant build failed"
     exit "$rc"
 fi
 
@@ -126,9 +133,14 @@ echo "===== FINAL OUTPUTS ====="
 images=(
     "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-ENABLED.img"
     "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-HOS-AVB-DISABLED.img"
-    "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-ENABLED.img"
-    "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-DISABLED.img"
 )
+
+if [ "$BUILD_AOSP" = "1" ]; then
+    images+=(
+        "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-ENABLED.img"
+        "$PRODUCT_OUT/OrangeFox-R12.0-NEESCHAL-rodin-AOSP-AVB-DISABLED.img"
+    )
+fi
 
 for image in "${images[@]}"; do
     if [ ! -f "$image" ]; then
