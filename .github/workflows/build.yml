@@ -65,6 +65,9 @@ jobs:
           mkdir -p "$HOME/bin"
           curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
+          # Some runners ship an older /usr/bin/repo. Put our downloaded copy in
+          # /usr/local/bin (earlier in PATH) so subsequent steps use the new one.
+          sudo install -m 755 "$HOME/bin/repo" /usr/local/bin/repo
           echo "$HOME/bin" >> "$GITHUB_PATH"
 
       - name: Show runner resources
