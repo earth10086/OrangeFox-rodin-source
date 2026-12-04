@@ -63,14 +63,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/bin"
-          # Pin to the latest repo launcher (2.74) to avoid the
-          # "A new version of repo is available" warning and to get --depth support.
-          curl -L https://raw.githubusercontent.com/GerritCodeReview/git-repo/v2.74/repo \
-            -o "$HOME/bin/repo"
+          # Use the official launcher. We will let repo init upgrade itself to
+          # v2.74 in the sync step, so we do not depend on a fixed download URL.
+          curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
 
           # Remove any preinstalled old repo so our downloaded copy is the only
-          # one on PATH. Then install it system-wide and verify.
+          # one on PATH.
           for old in /usr/bin/repo /bin/repo /usr/local/bin/repo; do
             if [ -e "$old" ]; then
               echo "Removing old repo: $old"
@@ -79,9 +78,6 @@ jobs:
           done
           sudo install -m 755 "$HOME/bin/repo" /usr/local/bin/repo
           echo "$HOME/bin" >> "$GITHUB_PATH"
-
-          echo "Active repo tool: $(command -v repo)"
-          grep "^VERSION" "$(command -v repo)" || true
 
       - name: Clear stale caches after repo install
         shell: bash
@@ -142,14 +138,31 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/OrangeFox"
           cd "$GITHUB_WORKSPACE/OrangeFox"
-          repo init -u "file://$MANIFEST_REPO" -m default.xml --no-clone-bundle
+          # Pin the repo tool itself to v2.74. repo init will install that version
+          # into .repo/repo/repo; we then copy it to PATH so repo sync supports
+          # --depth=1 and does not print the upgrade warning.
+          repo init \
+            -u "file://$MANIFEST_REPO" \
+            -m default.xml \
+            --no-clone-bundle \
+            --repo-url=https://github.com/GerritCodeReview/git-repo.git \
+            --repo-rev=v2.74
+
+          REPO_TOOL="$GITHUB_WORKSPACE/OrangeFox/.repo/repo/repo"
+          if [ ! -x "$REPO_TOOL" ]; then
+            echo "ERROR: repo tool not found at $REPO_TOOL" >&2
+            exit 1
+          fi
+          sudo cp -f "$REPO_TOOL" /usr/local/bin/repo
+          cp -f "$REPO_TOOL" "$HOME/bin/repo"
+          echo "Repo tool version: $(grep "^VERSION" "$REPO_TOOL")"
 
           # Retry repo sync to work around transient AOSP googlesource quota errors.
           # Use shallow clones (--depth=1) on GitHub-hosted runners to keep the
           # source tree small enough for the limited runner disk.
           for attempt in 1 2 3; do
             echo "Repo sync attempt ${attempt}/3..."
-            if repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune --depth=1; then
+            if "$REPO_TOOL" sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune --depth=1; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
