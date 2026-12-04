@@ -117,9 +117,11 @@ jobs:
           repo init -u "file://$MANIFEST_REPO" -m default.xml --no-clone-bundle
 
           # Retry repo sync to work around transient AOSP googlesource quota errors.
+          # Use shallow clones (--depth=1) on GitHub-hosted runners to keep the
+          # source tree small enough for the limited runner disk.
           for attempt in 1 2 3; do
             echo "Repo sync attempt ${attempt}/3..."
-            if repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune; then
+            if repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune --depth=1; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
@@ -191,6 +193,16 @@ jobs:
           for repo in "${ORANGEFOX_REPOS[@]}" "${NEBRASSY_REPOS[@]}"; do
             if [ -d "$TOP/$repo/.git" ]; then
               PINNED_SHA[$repo]="$(git -C "$TOP/$repo" rev-parse HEAD)"
+            fi
+          done
+
+          # The initial repo sync uses shallow clones to save disk. Unshallow the
+          # repos we are about to move, so the fallback checkout of the pinned
+          # commit still has the object available after a --depth=1 fetch.
+          for repo in "${ORANGEFOX_REPOS[@]}" "${NEBRASSY_REPOS[@]}"; do
+            if [ -d "$TOP/$repo/.git" ]; then
+              echo "Unshallowing $repo for safe fallback..."
+              git -C "$TOP/$repo" fetch --unshallow || true
             fi
           done
 
@@ -305,6 +317,32 @@ jobs:
           path: adapt-results
           if-no-files-found: warn
 
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangefox-build-log
+          path: |
+            orangefox-build.log
+            OrangeFox/out/logs/rodin-lowmem-*.log
+          if-no-files-found: warn
+
+      - name: Diagnose runner state on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          echo "=== Disk ==="
+          df -h
+          echo "=== Memory ==="
+          free -h
+          echo "=== dmesg tail ==="
+          sudo dmesg -T | tail -n 50 || true
+          echo "=== journalctl tail ==="
+          sudo journalctl -xe -n 50 || true
+          echo "=== process tree ==="
+          ps auxf || true
+
       - name: Prepare build environment
         shell: bash
         run: |
@@ -341,8 +379,23 @@ jobs:
         run: |
           set -eo pipefail
 
+          # Heartbeat so we can see if disk/memory run out during the long
+          # Soong/ninja build, and so GitHub doesn't treat silent phases as hung.
+          (
+            while sleep 60; do
+              echo "Heartbeat..."
+              df -h
+              free -h
+            done
+          ) &
+          HEARTBEAT_PID=$!
+          trap 'kill "$HEARTBEAT_PID" 2>/dev/null || true' EXIT
+
           device/xiaomi/rodin/build-release.sh \
             2>&1 | tee "$GITHUB_WORKSPACE/orangefox-build.log"
+
+          kill "$HEARTBEAT_PID" 2>/dev/null || true
+          trap - EXIT
 
       - name: Commit updated manifest if adaptation succeeded
         if: steps.adapt.outputs.status == 'success'
