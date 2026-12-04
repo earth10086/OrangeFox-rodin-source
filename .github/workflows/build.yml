@@ -302,6 +302,7 @@ jobs:
           GOMEMLIMIT: "3GiB"
           _JAVA_OPTIONS: "-Xmx3g"
           USE_CCACHE: "0"
+          OF_SKIP_SWAP_CHECK: "1"
         run: |
           set -eo pipefail
 
