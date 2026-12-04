@@ -65,10 +65,20 @@ jobs:
           mkdir -p "$HOME/bin"
           curl -L https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
-          # Some runners ship an older /usr/bin/repo. Put our downloaded copy in
-          # /usr/local/bin (earlier in PATH) so subsequent steps use the new one.
+
+          # Remove any preinstalled old repo so our downloaded copy is the only
+          # one on PATH. Then install it system-wide and verify.
+          for old in /usr/bin/repo /bin/repo /usr/local/bin/repo; do
+            if [ -e "$old" ]; then
+              echo "Removing old repo: $old"
+              sudo rm -f "$old"
+            fi
+          done
           sudo install -m 755 "$HOME/bin/repo" /usr/local/bin/repo
           echo "$HOME/bin" >> "$GITHUB_PATH"
+
+          echo "Active repo tool: $(command -v repo)"
+          grep "^VERSION" "$(command -v repo)" || true
 
       - name: Show runner resources
         shell: bash
