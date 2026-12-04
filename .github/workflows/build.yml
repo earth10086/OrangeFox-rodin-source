@@ -115,7 +115,20 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/OrangeFox"
           cd "$GITHUB_WORKSPACE/OrangeFox"
           repo init -u "file://$MANIFEST_REPO" -m default.xml --no-clone-bundle
-          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune
+
+          # Retry repo sync to work around transient AOSP googlesource quota errors.
+          for attempt in 1 2 3; do
+            echo "Repo sync attempt ${attempt}/3..."
+            if repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "ERROR: repo sync failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "Repo sync failed, retrying in 90 seconds..."
+            sleep 90
+          done
 
           kill "$HEARTBEAT_PID" 2>/dev/null || true
           trap - EXIT
