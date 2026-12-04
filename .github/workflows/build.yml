@@ -145,6 +145,7 @@ jobs:
             -u "file://$MANIFEST_REPO" \
             -m default.xml \
             --no-clone-bundle \
+            --depth=1 \
             --repo-url=https://github.com/GerritCodeReview/git-repo.git \
             --repo-rev=v2.74
 
@@ -158,11 +159,11 @@ jobs:
           echo "Repo tool version: $(grep "^VERSION" "$REPO_TOOL")"
 
           # Retry repo sync to work around transient AOSP googlesource quota errors.
-          # Use shallow clones (--depth=1) on GitHub-hosted runners to keep the
-          # source tree small enough for the limited runner disk.
+          # Shallow clone depth is set in repo init, so projects are fetched with
+          # --depth=1 automatically.
           for attempt in 1 2 3; do
             echo "Repo sync attempt ${attempt}/3..."
-            if "$REPO_TOOL" sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune --depth=1; then
+            if "$REPO_TOOL" sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
