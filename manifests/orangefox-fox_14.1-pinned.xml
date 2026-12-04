@@ -51,6 +51,7 @@
   <project name="android_vendor_qcom_opensource_interfaces" path="vendor/qcom/opensource/interfaces" remote="LineageOS" revision="4ec046ad5f7402b07f673df1afe941e8466a9bb1" upstream="lineage-21.0" dest-branch="lineage-21.0"/>
   <project name="android_vendor_qcom_opensource_vibrator" path="vendor/qcom/opensource/vibrator" remote="LineageOS" revision="b8de11976adfc335a2c2981605a40a5e1062ea4a" upstream="lineage-21.0" dest-branch="lineage-21.0"/>
   <project name="android_vendor_twrp" path="vendor/twrp" remote="nebrassy" revision="c699fc6adfdeea786fd63626d8232a0f63dcc039" upstream="android-14" dest-branch="android-14"/>
+  <project name="vendor/recovery" path="vendor/recovery" remote="orangefox" revision="2c20a4a80fdd63c5da53085f1a28cf8499102090" upstream="fox_14.1" dest-branch="fox_14.1"/>
   <project name="device/common" revision="bb1fa9edb22f1c9bf28f07f3d23c20789e61c14c" upstream="refs/tags/android-14.0.0_r67" dest-branch="refs/tags/android-14.0.0_r67" groups="pdk,pdk-cw-fs"/>
   <project name="external_magisk-prebuilt" path="external/magisk-prebuilt" remote="TeamWin" revision="1e91763f0e216c2a674d018811967e0837b27e0e" upstream="android-12.1" dest-branch="android-12.1"/>
   <project name="kernel/configs" revision="c8839fdd3da998d3373b91e9b64b9e25483f72e8" upstream="refs/tags/android-14.0.0_r67" dest-branch="refs/tags/android-14.0.0_r67" groups="pdk,vts"/>

@@ -321,7 +321,7 @@ bdf0168dbb1d03a28a41d3a5ef484cd2b2a80abc389db3fe91461215b99ba410  device/xiaomi/
 561176fdcca2669f8e718f911bba59a745bd43f05083f2249b80e627b73a395d  device/xiaomi/rodin/recovery/root/system/etc/cgroups.json
 cc5062290ee1f74f8da950ca9467625e0cd47fabbf6ba9027e7dc434a7c9b671  device/xiaomi/rodin/recovery/root/system/etc/event-log-tags
 046bb6ada4a68049d9c3af58d7909a0d12496f4117ce88628d27e832b8e98610  device/xiaomi/rodin/recovery/root/system/etc/init/android.hardware.fastboot-service.example_recovery.rc
-3ce4a4d4d675025e00cc33adb1293427e8717d1a2f86c18d15fb11df6ef989cd  device/xiaomi/rodin/recovery/root/system/etc/recovery.fstab
+87fe5d026d99e4464151ac0f6016a89593e0b2b6299d1e439262247cf6bb3126  device/xiaomi/rodin/recovery/root/system/etc/recovery.fstab
 3d7c39073503b41dd9c9cb777f67460768d845e6330bcda18ae0a52fb4ba3ad9  device/xiaomi/rodin/recovery/root/system/etc/task_profiles.json
 86bd46a7f5e2a6db5398d6bde91643160331d270bf86ce33aceb922b09b6e247  device/xiaomi/rodin/recovery/root/system/etc/twrp.flags
 e75201e0a0d2be1a5a13371a010b749ac6d66fe5dc2742fa4a0d13876d5e4312  device/xiaomi/rodin/recovery/root/system/etc/ueventd.rc

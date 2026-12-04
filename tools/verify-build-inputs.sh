@@ -93,7 +93,7 @@ check_sha256 "${DEVICE_DIR}/patches/build-make/rodin-complete.patch" 91f01d03733
 check_sha256 "${DEVICE_DIR}/patches/bootable-recovery/rodin-complete.patch" f3ef4b6e78c78e08e2d5e6f42a0873dd668688e4de2ec4d06087085c9bda42ab
 check_sha256 "${DEVICE_DIR}/patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch" e10f789766f359d5d4b91d2fa7ee8418d5c39694f7c914d5cc02c6aa533755b8
 check_sha256 "${DEVICE_DIR}/patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch" 740b10ad8cae477e8d387406b61594db869f83ab3fe0a15af46ec4ca6fc655e6
-check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" 1f85bc8a762e9ff773578e69557144e721bc96b64919f2a3f39d2e6cb1b3a2ae
+check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" d34d35886b53c922d4800a6e05f14fc17891f03e4aae2be232daecda4b14ec4d
 
 if [[ "${RODIN_ALLOW_UNPINNED_SOURCE:-0}" != "1" ]]; then
     filtered_manifest="$(mktemp "${TMPDIR:-/tmp}/rodin-pinned-manifest.XXXXXX.xml")"
@@ -113,6 +113,7 @@ excluded = {
     "system/core",
     "system/update_engine",
     "system/vold",
+    "vendor/recovery",
     "vendor/twrp",
 }
 
@@ -174,7 +175,7 @@ PY
         "patched vendor/twrp"
 
     check_revision "${TOP_DIR}/vendor/recovery" \
-        af3d99b83adedf88fa9992d9320c5ce9811c6b08 \
+        2c20a4a80fdd63c5da53085f1a28cf8499102090 \
         "OrangeFox vendor/recovery"
 fi
 
