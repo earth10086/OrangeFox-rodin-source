@@ -109,6 +109,7 @@ src, dst = sys.argv[1], sys.argv[2]
 excluded = {
     "bootable/recovery",
     "build/make",
+    "external/se_omapi",
     "hardware/interfaces",
     "system/core",
     "system/update_engine",
@@ -149,6 +150,10 @@ PY
     check_revision "${TOP_DIR}/bootable/recovery" \
         "${EXPECTED_BOOTABLE_RECOVERY}" \
         "patched bootable/recovery"
+
+    check_revision "${TOP_DIR}/external/se_omapi" \
+        9ea6e4a9ecfe04ffb82767d7cbcab3e8dc6295af \
+        "OrangeFox external/se_omapi"
 
     check_revision "${TOP_DIR}/hardware/interfaces" \
         a155fffda456a650c3b89c5d13092172446782a8 \

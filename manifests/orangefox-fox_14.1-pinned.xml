@@ -38,6 +38,7 @@
   <project name="android_external_ntfs-3g" path="external/ntfs-3g" remote="LineageOS" revision="7471d6403640f1cd0878cc2c87279571a497bcb7" upstream="lineage-21.0" dest-branch="lineage-21.0"/>
   <project name="android_external_python3" path="external/python3" remote="TeamWin" revision="f354c1f20ec9e8a44353acdf0f2d9151dfdeb860" upstream="android-12.1" dest-branch="android-12.1"/>
   <project name="android_external_sqlite" path="external/sqlite" remote="nebrassy" revision="c6a5d80ebdbbfbfe593a71de67d66caa3122cd4d" upstream="android-14" dest-branch="android-14"/>
+  <project name="external/se_omapi" path="external/se_omapi" remote="orangefox" revision="9ea6e4a9ecfe04ffb82767d7cbcab3e8dc6295af" upstream="fox_14.1" dest-branch="fox_14.1"/>
   <project name="android_hardware_interfaces" path="hardware/interfaces" remote="nebrassy" revision="a155fffda456a650c3b89c5d13092172446782a8" upstream="android-14" dest-branch="android-14"/>
   <project name="android_hardware_qcom_bootctrl" path="hardware/qcom-caf/bootctrl" remote="LineageOS" revision="581fb573e1e26168f7fd56f5ad84ce75d92fe623" upstream="lineage-21.0-caf" dest-branch="lineage-21.0-caf"/>
   <project name="android_prebuilts_tools-lineage" path="prebuilts/tools-lineage" remote="LineageOS" revision="10b65c9a4181390c2258a8c4f947e31f649b6756" upstream="lineage-21.0" dest-branch="lineage-21.0"/>
