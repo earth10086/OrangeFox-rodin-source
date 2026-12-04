@@ -160,10 +160,13 @@ jobs:
 
           TOP="$GITHUB_WORKSPACE/OrangeFox"
 
-          # bootable/recovery comes from the OrangeFox GitLab repository and tracks
-          # the fox_14.1 branch. All other patched projects come from nebrassy's
-          # android-14 GitHub forks.
-          ORANGEFOX_REPO="bootable/recovery"
+          # OrangeFox projects track the fox_14.1 branch on OrangeFox GitLab.
+          # Nebrassy projects track the android-14 branch on GitHub.
+          ORANGEFOX_REPOS=(
+            bootable/recovery
+            external/se_omapi
+            vendor/recovery
+          )
           NEBRASSY_REPOS=(
             build/make
             build/soong
@@ -185,7 +188,7 @@ jobs:
 
           # Save the pinned revisions so we can fall back if latest breaks.
           declare -A PINNED_SHA
-          for repo in "$ORANGEFOX_REPO" "${NEBRASSY_REPOS[@]}"; do
+          for repo in "${ORANGEFOX_REPOS[@]}" "${NEBRASSY_REPOS[@]}"; do
             if [ -d "$TOP/$repo/.git" ]; then
               PINNED_SHA[$repo]="$(git -C "$TOP/$repo" rev-parse HEAD)"
             fi
@@ -193,19 +196,24 @@ jobs:
 
           ADAPT_FAILED=false
 
-          # Bump OrangeFox bootable/recovery to the latest fox_14.1 HEAD.
-          echo "Fetching latest fox_14.1 for $ORANGEFOX_REPO from OrangeFox GitLab..."
-          OF_REMOTE="$(git -C "$TOP/$ORANGEFOX_REPO" remote | head -n1)"
-          if [ -z "$OF_REMOTE" ]; then
-            echo "WARN: no remote configured for $ORANGEFOX_REPO"
-            ADAPT_FAILED=true
-          elif ! git -C "$TOP/$ORANGEFOX_REPO" fetch "$OF_REMOTE" fox_14.1 --depth=1; then
-            echo "WARN: failed to fetch $ORANGEFOX_REPO"
-            ADAPT_FAILED=true
-          elif ! git -C "$TOP/$ORANGEFOX_REPO" checkout -q "$OF_REMOTE/fox_14.1"; then
-            echo "WARN: failed to checkout $ORANGEFOX_REPO"
-            ADAPT_FAILED=true
-          fi
+          # Bump every OrangeFox project to the latest fox_14.1 HEAD.
+          for repo in "${ORANGEFOX_REPOS[@]}"; do
+            if [ "$ADAPT_FAILED" = true ]; then
+              break
+            fi
+            echo "Fetching latest fox_14.1 for $repo from OrangeFox GitLab..."
+            OF_REMOTE="$(git -C "$TOP/$repo" remote | head -n1)"
+            if [ -z "$OF_REMOTE" ]; then
+              echo "WARN: no remote configured for $repo"
+              ADAPT_FAILED=true
+            elif ! git -C "$TOP/$repo" fetch "$OF_REMOTE" fox_14.1 --depth=1; then
+              echo "WARN: failed to fetch $repo"
+              ADAPT_FAILED=true
+            elif ! git -C "$TOP/$repo" checkout -q "$OF_REMOTE/fox_14.1"; then
+              echo "WARN: failed to checkout $repo"
+              ADAPT_FAILED=true
+            fi
+          done
 
           # Bump every nebrassy repo to the current android-14 HEAD.
           if [ "$ADAPT_FAILED" = false ]; then
@@ -246,7 +254,7 @@ jobs:
 
           if [ "$ADAPT_FAILED" = true ]; then
             echo "Falling back to pinned manifest revisions..."
-            for repo in "$ORANGEFOX_REPO" "${NEBRASSY_REPOS[@]}"; do
+            for repo in "${ORANGEFOX_REPOS[@]}" "${NEBRASSY_REPOS[@]}"; do
               if [ -d "$TOP/$repo/.git" ] && [ -n "${PINNED_SHA[$repo]:-}" ]; then
                 git -C "$TOP/$repo" checkout -q "${PINNED_SHA[$repo]}"
                 git -C "$TOP/$repo" clean -fdx
@@ -265,8 +273,8 @@ jobs:
                 echo "  $label"
                 git -C "$TOP/$repo" apply --whitespace=nowarn --reject "$TOP/device/xiaomi/rodin/$patch" > "$GITHUB_WORKSPACE/adapt-results/$label-pinned.log" 2>&1 || true
               }
-              apply_with_reject "$ORANGEFOX_REPO" patches/bootable-recovery/rodin-complete.patch bootable-recovery-pinned
-              apply_with_reject "$ORANGEFOX_REPO" patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash-pinned
+              apply_with_reject bootable/recovery patches/bootable-recovery/rodin-complete.patch bootable-recovery-pinned
+              apply_with_reject bootable/recovery patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch bootable-recovery-auto-reflash-pinned
               apply_with_reject hardware/interfaces patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch hardware-interfaces-pinned
               apply_with_reject system/core patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch system-core-pinned
               apply_with_reject build/make patches/build-make/rodin-complete.patch build-make-pinned
