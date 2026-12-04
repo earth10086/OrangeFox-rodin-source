@@ -316,6 +316,15 @@ jobs:
           df -h
           free -h
 
+      - name: Free disk space before build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Removing repo metadata to free disk before compilation..."
+          rm -rf "$GITHUB_WORKSPACE/OrangeFox/.repo"
+          rm -rf "$GITHUB_WORKSPACE/OrangeFox/out"
+          df -h
+
       - name: Build all OrangeFox release variants
         shell: bash
         working-directory: ${{ github.workspace }}/OrangeFox
