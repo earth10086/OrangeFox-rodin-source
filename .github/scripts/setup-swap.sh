@@ -64,7 +64,10 @@ create_swap_at() {
     echo "  swap enabled at $path"
     return 0
   else
-    echo "  swapon failed for $path"
+    local rc=$?
+    echo "  swapon failed for $path (exit $rc)"
+    echo "  recent dmesg swap messages:"
+    sudo dmesg -T 2>/dev/null | grep -i swap | tail -n 5 || true
     sudo rm -f "$path"
     return 1
   fi
@@ -92,6 +95,23 @@ done
 
 if [ "$success" = false ]; then
   echo "ERROR: failed to enable swap at any candidate location." >&2
+  echo "=== swap diagnostics ===" >&2
+  echo "/proc/swaps:" >&2
+  cat /proc/swaps >&2 || true
+  echo "swapon --show:" >&2
+  sudo swapon --show >&2 || true
+  echo "vm.swappiness: $(cat /proc/sys/kernel/swappiness 2>/dev/null || echo 'N/A')" >&2
+  echo "vm.overcommit_memory: $(cat /proc/sys/vm/overcommit_memory 2>/dev/null || echo 'N/A')" >&2
+  echo "mount:" >&2
+  mount | grep -E 'swap|overlay|tmpfs|btrfs|zfs' >&2 || true
+  echo "filesystem attributes for candidates:" >&2
+  for p in "${try_paths[@]}"; do
+    lsattr -d "$(dirname "$p")" 2>/dev/null || true
+  done
+  echo "selinux status: $(getenforce 2>/dev/null || echo 'N/A')" >&2
+  echo "dmesg swap lines:" >&2
+  sudo dmesg -T 2>/dev/null | grep -i swap | tail -n 20 >&2 || true
+  echo "free -h:" >&2
   free -h >&2
   exit 1
 fi
