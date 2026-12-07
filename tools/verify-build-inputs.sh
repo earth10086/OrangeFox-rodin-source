@@ -93,7 +93,7 @@ check_sha256 "${DEVICE_DIR}/patches/build-make/rodin-complete.patch" 91f01d03733
 check_sha256 "${DEVICE_DIR}/patches/bootable-recovery/rodin-complete.patch" f3ef4b6e78c78e08e2d5e6f42a0873dd668688e4de2ec4d06087085c9bda42ab
 check_sha256 "${DEVICE_DIR}/patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch" e10f789766f359d5d4b91d2fa7ee8418d5c39694f7c914d5cc02c6aa533755b8
 check_sha256 "${DEVICE_DIR}/patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch" 740b10ad8cae477e8d387406b61594db869f83ab3fe0a15af46ec4ca6fc655e6
-check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" f6f0a8b6d1c452499ec25fa8fe8b71a912f1e5e01583acc320b01d126faf0dad
+check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" 03a8d0192bf107c0f395ac76984d5c1b8c8b19e23233d2f912805490519d8d34
 
 if [[ "${RODIN_ALLOW_UNPINNED_SOURCE:-0}" != "1" ]]; then
     filtered_manifest="$(mktemp "${TMPDIR:-/tmp}/rodin-pinned-manifest.XXXXXX.xml")"
@@ -206,7 +206,7 @@ check_size "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 15341278
 check_size "${DEVICE_DIR}/prebuilt/aosp/bootconfig" 149
 check_sha256 "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 44713e36fb3dc9ec6d50c71570a43be1fafe1260cd5cc090f565e670983bd0b3
 check_sha256 "${DEVICE_DIR}/prebuilt/aosp/bootconfig" 2545ea616b81794569f66d0fb40e9ae712446f52e4711d25bd9c1c683a5f93a1
-check_sha256 "${DEVICE_DIR}/prebuilt/dtbo.img" ccd008dc7336301b7cc6fab7b59400b3debd2866f055f085e61696dbc7c0f298
+check_sha256 "${DEVICE_DIR}/prebuilt/dtbo.img" 45c60d3f36a8c29f5e05ef3ccfb8476f6859160e9d1d784f552114fa0542aa40
 check_size "${DEVICE_DIR}/prebuilt/india/vendor_ramdisk00" 29235084
 check_sha256 "${DEVICE_DIR}/prebuilt/india/vendor_ramdisk00" c1b5ad776c93f89c6bf227ffecbf21ff3338236833d424446b388bb9819587a6
 check_sha256 "${DEVICE_DIR}/recovery/root/lib/modules/scp.ko" ebae9554467e148256cfbab90f0b6d7943d2818ae0cf09bad8aec650bbd99310
