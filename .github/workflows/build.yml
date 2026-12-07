@@ -462,23 +462,30 @@ jobs:
         run: |
           set -eo pipefail
 
-          # Heartbeat so we can see if disk/memory run out during the long
-          # Soong/ninja build, and so GitHub doesn't treat silent phases as hung.
-          (
-            while sleep 60; do
-              echo "Heartbeat..."
-              df -h
-              free -h
-            done
-          ) &
-          HEARTBEAT_PID=$!
-          trap 'kill "$HEARTBEAT_PID" 2>/dev/null || true' EXIT
-
+          # Run the build in the background and emit a frequent heartbeat to
+          # stderr. This keeps the Actions UI alive and lets us see whether
+          # the runner is thrashing on swap or has run out of disk. Writing
+          # the build log to a file avoids buffering the huge ninja/Soong
+          # output through a pipe.
           device/xiaomi/rodin/build-release.sh \
-            2>&1 | tee "$GITHUB_WORKSPACE/orangefox-build.log"
+            > "$GITHUB_WORKSPACE/orangefox-build.log" 2>&1 &
+          BUILD_PID=$!
 
-          kill "$HEARTBEAT_PID" 2>/dev/null || true
-          trap - EXIT
+          while kill -0 "$BUILD_PID" 2>/dev/null; do
+            echo "$(date -Iseconds) Heartbeat..." >&2
+            df -h >&2
+            free -h >&2
+            sleep 30
+          done
+
+          wait "$BUILD_PID"
+          rc=$?
+
+          # Always stream the tail of the log so the step output remains useful.
+          echo "===== build-release.sh exited with status $rc =====" >&2
+          tail -n 200 "$GITHUB_WORKSPACE/orangefox-build.log" >&2 || true
+
+          exit "$rc"
 
       - name: Commit updated manifest if adaptation succeeded
         if: steps.adapt.outputs.status == 'success'

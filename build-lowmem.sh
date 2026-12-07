@@ -69,7 +69,9 @@ EOF
 fi
 
 renice -n 15 -p "$$" >/dev/null 2>&1 || true
-ionice -c3 -p "$$" >/dev/null 2>&1 || true
+# Do not use ionice idle class: when the runner starts swapping, idle IO
+# scheduling can starve the build and heartbeat processes, causing the job
+# to appear hung. Keep normal IO scheduling so swap/paging can make progress.
 
 export OUT_DIR="${OUT_DIR:-${TOP_DIR}/out}"
 LOG_DIR="${OUT_DIR}/logs"
