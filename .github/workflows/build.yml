@@ -447,13 +447,15 @@ jobs:
         shell: bash
         working-directory: ${{ github.workspace }}/OrangeFox
         env:
-          GOMEMLIMIT: "3GiB"
-          _JAVA_OPTIONS: "-Xmx2g"
+          GOMEMLIMIT: "2GiB"
+          _JAVA_OPTIONS: "-Xmx1g"
           USE_CCACHE: "0"
           OF_SKIP_SWAP_CHECK: "1"
           RODIN_BUILD_AOSP_VARIANTS: "0"
-          OF_BUILD_JOBS: "2"
+          OF_BUILD_JOBS: "1"
+          NINJA_ARGS: "-j1 -l1"
           NINJA_HIGHMEM_NUM_JOBS: "1"
+          GOMAXPROCS: "1"
           # Auto-adapt already moved the patched repos to their latest fox_14.1
           # HEAD; allow verify-build-inputs.sh to skip the strict pinned-revision
           # check for this build. The updated manifest is committed after a

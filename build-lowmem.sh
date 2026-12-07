@@ -30,7 +30,9 @@ if [ "${TERM_PROGRAM:-}" = "vscode" ]; then
 fi
 
 export OF_LOW_MEMORY_BUILD="${OF_LOW_MEMORY_BUILD:-1}"
-export OF_BUILD_JOBS="${OF_BUILD_JOBS:-4}"
+# Default to modest parallelism for low-memory hosts. CI and power users can
+# override OF_BUILD_JOBS to speed the build up when memory is abundant.
+export OF_BUILD_JOBS="${OF_BUILD_JOBS:-2}"
 export ALLOW_MISSING_DEPENDENCIES="${ALLOW_MISSING_DEPENDENCIES:-true}"
 export FOX_BUILD_DEVICE="${FOX_BUILD_DEVICE:-rodin}"
 export FOX_AB_DEVICE="${FOX_AB_DEVICE:-1}"
@@ -44,7 +46,9 @@ unset SOONG_UI_NINJA_ARGS
 export NINJA_HIGHMEM_NUM_JOBS="${NINJA_HIGHMEM_NUM_JOBS:-1}"
 export GOMAXPROCS="${GOMAXPROCS:-1}"
 export GOGC="${GOGC:-20}"
-export GOMEMLIMIT="${GOMEMLIMIT:-6GiB}"
+# Keep Go heap small so the GC is aggressive; this trades a little CPU time for
+# much lower peak RSS during Soong/ninja.
+export GOMEMLIMIT="${GOMEMLIMIT:-4GiB}"
 export _JAVA_OPTIONS="${_JAVA_OPTIONS:--Xmx1g}"
 export LC_ALL="${LC_ALL:-C}"
 
