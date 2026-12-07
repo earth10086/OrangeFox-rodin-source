@@ -402,7 +402,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          SWAPSIZE=6G \
+          SWAPSIZE=12G \
             "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/.github/scripts/setup-swap.sh"
 
           df -h
@@ -421,10 +421,12 @@ jobs:
         working-directory: ${{ github.workspace }}/OrangeFox
         env:
           GOMEMLIMIT: "3GiB"
-          _JAVA_OPTIONS: "-Xmx3g"
+          _JAVA_OPTIONS: "-Xmx2g"
           USE_CCACHE: "0"
           OF_SKIP_SWAP_CHECK: "1"
           RODIN_BUILD_AOSP_VARIANTS: "0"
+          OF_BUILD_JOBS: "2"
+          NINJA_HIGHMEM_NUM_JOBS: "1"
           # Auto-adapt already moved the patched repos to their latest fox_14.1
           # HEAD; allow verify-build-inputs.sh to skip the strict pinned-revision
           # check for this build. The updated manifest is committed after a
