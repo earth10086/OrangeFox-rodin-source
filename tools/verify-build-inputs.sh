@@ -93,7 +93,7 @@ check_sha256 "${DEVICE_DIR}/patches/build-make/rodin-complete.patch" 91f01d03733
 check_sha256 "${DEVICE_DIR}/patches/bootable-recovery/rodin-complete.patch" f3ef4b6e78c78e08e2d5e6f42a0873dd668688e4de2ec4d06087085c9bda42ab
 check_sha256 "${DEVICE_DIR}/patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch" e10f789766f359d5d4b91d2fa7ee8418d5c39694f7c914d5cc02c6aa533755b8
 check_sha256 "${DEVICE_DIR}/patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch" 740b10ad8cae477e8d387406b61594db869f83ab3fe0a15af46ec4ca6fc655e6
-check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" a6ed783706ab339cad0434a2e26926bfad2cab72347ff3dc9ebf745999e519b9
+check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" f6f0a8b6d1c452499ec25fa8fe8b71a912f1e5e01583acc320b01d126faf0dad
 
 if [[ "${RODIN_ALLOW_UNPINNED_SOURCE:-0}" != "1" ]]; then
     filtered_manifest="$(mktemp "${TMPDIR:-/tmp}/rodin-pinned-manifest.XXXXXX.xml")"
@@ -200,8 +200,8 @@ done < <(sed -n 's#.*$(DEVICE_PATH)/\([^:[:space:]]*\):.*#\1#p' "${DEVICE_DIR}/d
 check_size "${DEVICE_DIR}/prebuilt/dtbo.img" 8388608
 check_size "${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb" 444841
 check_sha256 "${DEVICE_DIR}/prebuilt/kernel" 55caa83bf1dd1ab5e34521f1faa18532a6110a065123577a1a62d80ee5178569
-check_sha256 "${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb" 38369239c984fc191e36d043d19ccbea4c1cd09ee6c80f8646d9493f650a30ae
-check_sha256 "${DEVICE_DIR}/prebuilt/unified/vendor_ramdisk00" 9c71523cf7ee265dbd90564a7e4f28e9fc0030ac72c0f0145abc2320c861b5a6
+check_sha256 "${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb" 80fccd0292996739ed0b194bcd8ac7ffe1513600cbdbd7a88d869be31bf70283
+check_sha256 "${DEVICE_DIR}/prebuilt/unified/vendor_ramdisk00" c83f0401f833383f174f2ad9153f3565367ea3e1b723c656ef2b48526f73d618
 check_size "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 15341278
 check_size "${DEVICE_DIR}/prebuilt/aosp/bootconfig" 149
 check_sha256 "${DEVICE_DIR}/prebuilt/aosp/vendor_ramdisk00" 44713e36fb3dc9ec6d50c71570a43be1fafe1260cd5cc090f565e670983bd0b3

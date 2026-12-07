@@ -36,10 +36,10 @@ esac
 OUTPUT_IMAGE="${2:-$DEFAULT_OUTPUT}"
 
 PLATFORM="${DEVICE_DIR}/prebuilt/unified/vendor_ramdisk00"
-PLATFORM_SHA="9c71523cf7ee265dbd90564a7e4f28e9fc0030ac72c0f0145abc2320c861b5a6"
+PLATFORM_SHA="c83f0401f833383f174f2ad9153f3565367ea3e1b723c656ef2b48526f73d618"
 
 DTB="${DEVICE_DIR}/prebuilt/dtb/mt6899-rodin.dtb"
-DTB_SHA="38369239c984fc191e36d043d19ccbea4c1cd09ee6c80f8646d9493f650a30ae"
+DTB_SHA="80fccd0292996739ed0b194bcd8ac7ffe1513600cbdbd7a88d869be31bf70283"
 
 DTB_TOOL="${DEVICE_DIR}/tools/make-recovery-host-dtb.py"
 RECOVERY="${PRODUCT_OUT}/obj/PACKAGING/vendor_ramdisk_fragments_intermediates/recovery.cpio.lz4"
