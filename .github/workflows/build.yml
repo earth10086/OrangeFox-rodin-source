@@ -38,9 +38,17 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Show runner resources after cleanup
+      - name: Create build swap (fail-fast if impossible)
         shell: bash
         run: |
+          set -euo pipefail
+
+          # Create swap as early as possible. If the runner forbids custom swap
+          # there is no point continuing — the Android build will OOM later.
+          SWAPSIZE=12G \
+            "$GITHUB_WORKSPACE/device-tree/.github/scripts/setup-swap.sh"
+
+          echo "Final runner resources after swap creation:"
           df -h
           free -h
 
@@ -397,14 +405,10 @@ jobs:
           echo "=== process tree ==="
           ps auxf || true
 
-      - name: Prepare build environment
+      - name: Show build resources before compile
         shell: bash
         run: |
           set -euo pipefail
-
-          SWAPSIZE=12G \
-            "$GITHUB_WORKSPACE/OrangeFox/device/xiaomi/rodin/.github/scripts/setup-swap.sh"
-
           df -h
           free -h
 
