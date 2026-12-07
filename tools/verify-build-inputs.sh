@@ -93,7 +93,7 @@ check_sha256 "${DEVICE_DIR}/patches/build-make/rodin-complete.patch" 91f01d03733
 check_sha256 "${DEVICE_DIR}/patches/bootable-recovery/rodin-complete.patch" f3ef4b6e78c78e08e2d5e6f42a0873dd668688e4de2ec4d06087085c9bda42ab
 check_sha256 "${DEVICE_DIR}/patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch" e10f789766f359d5d4b91d2fa7ee8418d5c39694f7c914d5cc02c6aa533755b8
 check_sha256 "${DEVICE_DIR}/patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch" 740b10ad8cae477e8d387406b61594db869f83ab3fe0a15af46ec4ca6fc655e6
-check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" 3efa781cb59e248e25a20f899e2ed38e7ed41a8bbf67dc0eecf5e2bd782bf272
+check_sha256 "${DEVICE_DIR}/manifests/device-blobs.sha256" 3e1ab6c744e1f47b306615f23e3219fbd1577920458295d40dc81b97596a4946
 
 if [[ "${RODIN_ALLOW_UNPINNED_SOURCE:-0}" != "1" ]]; then
     filtered_manifest="$(mktemp "${TMPDIR:-/tmp}/rodin-pinned-manifest.XXXXXX.xml")"
