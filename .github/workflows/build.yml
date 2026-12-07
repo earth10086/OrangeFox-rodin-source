@@ -38,6 +38,29 @@ jobs:
           docker-images: true
           swap-storage: true
 
+      - name: Remove Docker engine and images entirely
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The runner image ships Docker but this build does not use it.
+          # Purge the engine, CLI, containerd and all images/volumes to
+          # reclaim several gigabytes of disk space.
+          sudo systemctl stop docker || true
+          sudo systemctl disable docker || true
+          sudo apt-get purge -y \
+            docker-ce docker-ce-cli containerd.io \
+            docker-buildx-plugin docker-compose-plugin \
+            docker.io docker-doc podman runc || true
+          sudo apt-get autoremove -y || true
+          sudo rm -rf \
+            /var/lib/docker \
+            /var/lib/containerd \
+            /etc/docker \
+            /usr/libexec/docker \
+            /usr/share/docker \
+            "$HOME/.docker"
+          df -h
+
       - name: Create build swap (fail-fast if impossible)
         shell: bash
         run: |
