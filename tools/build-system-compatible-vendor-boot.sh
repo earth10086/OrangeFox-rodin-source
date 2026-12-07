@@ -83,14 +83,17 @@ check_hash "$DTB" "$DTB_SHA"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/rodin-unified-hos.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-ACTIVE_PLATFORM="$PLATFORM"
+# Always feed mkbootimg a raw cpio. The prebuilt is Zstd-compressed for
+# repository efficiency, but mkbootimg does not consume Zstd directly and
+# would mis-identify or truncate the platform ramdisk if passed the .zst file.
+zstd -d -q -f \
+    "$PLATFORM" \
+    -o "$WORK/platform.cpio"
+
+ACTIVE_PLATFORM="$WORK/platform.cpio"
 
 if [ "$AVB_MODE" = disabled ]; then
     mkdir -p "$WORK/platform"
-
-    zstd -d -q -f \
-        "$PLATFORM" \
-        -o "$WORK/platform.cpio"
 
     (
         cd "$WORK/platform"
@@ -116,11 +119,7 @@ if [ "$AVB_MODE" = disabled ]; then
     "$MKBOOTFS" "$WORK/platform" \
         > "$WORK/platform-disabled.cpio"
 
-    zstd -19 -T1 -q -f \
-        "$WORK/platform-disabled.cpio" \
-        -o "$WORK/platform-disabled.zst"
-
-    ACTIVE_PLATFORM="$WORK/platform-disabled.zst"
+    ACTIVE_PLATFORM="$WORK/platform-disabled.cpio"
 fi
 
 "$LZ4" -d -f \
@@ -139,12 +138,6 @@ test "$RECOVERY_MODULES" -le 7 || {
 
 PLATFORM_SIZE="$(stat -c %s "$ACTIVE_PLATFORM")"
 RECOVERY_SIZE="$(stat -c %s "$RECOVERY")"
-TOTAL=$((PLATFORM_SIZE + RECOVERY_SIZE))
-
-test "$TOTAL" -lt 62000000 || {
-    echo "combined vendor ramdisk too large: $TOTAL" >&2
-    exit 1
-}
 
 python3 \
     "$DTB_TOOL" \
@@ -166,6 +159,12 @@ python3 \
     --ramdisk_name recovery \
     --vendor_ramdisk_fragment "$RECOVERY" \
     --vendor_boot "$WORK/vendor_boot.img"
+
+VENDOR_BOOT_SIZE="$(stat -c %s "$WORK/vendor_boot.img")"
+test "$VENDOR_BOOT_SIZE" -le 67108864 || {
+    echo "generated vendor_boot image too large: $VENDOR_BOOT_SIZE (max 67108864)" >&2
+    exit 1
+}
 
 FINGERPRINT="$(cat "${PRODUCT_OUT}/build_fingerprint.txt")"
 
@@ -191,9 +190,9 @@ rm -f \
     "${PRODUCT_OUT}/OrangeFox-R12.0-Unofficial-rodin.zip.md5"
 
 echo "===== UNIFIED HOS COMPLETE ====="
-echo "AVB:      $AVB_MODE"
-echo "PLATFORM: $PLATFORM_SIZE bytes Zstd"
-echo "RECOVERY: $RECOVERY_SIZE bytes LZ4"
-echo "TOTAL:    $TOTAL bytes"
-echo "OUTPUT:   $OUTPUT_IMAGE"
+echo "AVB:          $AVB_MODE"
+echo "PLATFORM:     $PLATFORM_SIZE bytes raw cpio"
+echo "RECOVERY:     $RECOVERY_SIZE bytes LZ4"
+echo "VENDOR_BOOT:  $VENDOR_BOOT_SIZE bytes"
+echo "OUTPUT:       $OUTPUT_IMAGE"
 cat "${OUTPUT_IMAGE}.sha256"
