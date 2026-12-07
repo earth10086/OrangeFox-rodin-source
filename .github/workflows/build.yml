@@ -138,16 +138,29 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/OrangeFox"
           cd "$GITHUB_WORKSPACE/OrangeFox"
+
           # Pin the repo tool itself to v2.74. repo init will install that version
-          # into .repo/repo/repo; we then copy it to PATH so repo sync supports
-          # --depth=1 and does not print the upgrade warning.
-          repo init \
-            -u "file://$MANIFEST_REPO" \
-            -m default.xml \
-            --no-clone-bundle \
-            --depth=1 \
-            --repo-url=https://github.com/GerritCodeReview/git-repo.git \
+          # into .repo/repo/repo; we then copy it to PATH so repo sync behaves
+          # consistently and does not print the upgrade warning.
+          REPO_INIT_ARGS=(
+            -u "file://$MANIFEST_REPO"
+            -m default.xml
+            --no-clone-bundle
+            --repo-url=https://github.com/GerritCodeReview/git-repo.git
             --repo-rev=v2.74
+          )
+
+          # Try a partial clone first to save disk/bandwidth (only fetch blobs we
+          # actually need). If any remote does not support partial clone, fall back
+          # to a regular full clone. Do NOT use --depth=1 globally: repo/adapt need
+          # to resolve peeled refs and pinned commits, and shallow clones break that.
+          if repo init "${REPO_INIT_ARGS[@]}" --partial-clone --clone-filter=blob:none; then
+            echo "Partial clone init succeeded"
+          else
+            echo "Partial clone init failed, falling back to full clone..."
+            rm -rf "$GITHUB_WORKSPACE/OrangeFox/.repo"
+            repo init "${REPO_INIT_ARGS[@]}"
+          fi
 
           REPO_TOOL="$GITHUB_WORKSPACE/OrangeFox/.repo/repo/repo"
           if [ ! -x "$REPO_TOOL" ]; then
@@ -159,8 +172,7 @@ jobs:
           echo "Repo tool version: $(grep "^VERSION" "$REPO_TOOL")"
 
           # Retry repo sync to work around transient AOSP googlesource quota errors.
-          # Shallow clone depth is set in repo init, so projects are fetched with
-          # --depth=1 automatically.
+          # Partial clone was configured during init; do not pass --depth here.
           for attempt in 1 2 3; do
             echo "Repo sync attempt ${attempt}/3..."
             if "$REPO_TOOL" sync -c -j4 --force-sync --no-clone-bundle --no-tags --prune; then
@@ -238,13 +250,13 @@ jobs:
             fi
           done
 
-          # The initial repo sync uses shallow clones to save disk. Unshallow the
-          # repos we are about to move, so the fallback checkout of the pinned
-          # commit still has the object available after a --depth=1 fetch.
+          # Make sure each repo has its upstream branch/tags available before we
+          # try to move to latest. With partial clones this is cheap; with full
+          # clones it is a no-op if already present.
           for repo in "${ORANGEFOX_REPOS[@]}" "${NEBRASSY_REPOS[@]}"; do
             if [ -d "$TOP/$repo/.git" ]; then
-              echo "Unshallowing $repo for safe fallback..."
-              git -C "$TOP/$repo" fetch --unshallow || true
+              echo "Ensuring $repo refs are complete..."
+              git -C "$TOP/$repo" fetch --all --tags || true
             fi
           done
 
@@ -260,7 +272,7 @@ jobs:
             if [ -z "$OF_REMOTE" ]; then
               echo "WARN: no remote configured for $repo"
               ADAPT_FAILED=true
-            elif ! git -C "$TOP/$repo" fetch "$OF_REMOTE" fox_14.1 --depth=1; then
+            elif ! git -C "$TOP/$repo" fetch "$OF_REMOTE" fox_14.1; then
               echo "WARN: failed to fetch $repo"
               ADAPT_FAILED=true
             elif ! git -C "$TOP/$repo" checkout -q "$OF_REMOTE/fox_14.1"; then
@@ -282,7 +294,7 @@ jobs:
                 break
               fi
               echo "Fetching latest android-14 for $repo from remote '$REMOTE_NAME'..."
-              if ! git -C "$TOP/$repo" fetch "$REMOTE_NAME" android-14 --depth=1; then
+              if ! git -C "$TOP/$repo" fetch "$REMOTE_NAME" android-14; then
                 echo "WARN: failed to fetch $repo"
                 ADAPT_FAILED=true
                 break
