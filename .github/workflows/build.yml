@@ -451,17 +451,14 @@ jobs:
           echo "=== process tree ==="
           ps auxf || true
 
-      - name: Show build resources before compile
-        shell: bash
-        run: |
-          set -euo pipefail
-          df -h
-          free -h
-
       - name: Free disk space before build
         shell: bash
         run: |
           set -euo pipefail
+          echo "Resources before cleanup:"
+          df -h
+          free -h
+
           echo "Removing old build outputs and hosted-toolcache bloat to free disk..."
           rm -rf "$GITHUB_WORKSPACE/OrangeFox/out"
 
@@ -481,7 +478,10 @@ jobs:
             /var/cache/apt/archives/* \
             /var/lib/apt/lists/*
           sudo apt-get clean || true
+
+          echo "Resources after cleanup (before compile):"
           df -h
+          free -h
 
       - name: Build all OrangeFox release variants
         shell: bash
