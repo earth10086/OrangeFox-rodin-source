@@ -473,10 +473,17 @@ jobs:
             > "$GITHUB_WORKSPACE/orangefox-build.log" 2>&1 &
           BUILD_PID=$!
 
+          # Stream the most recent log lines with every heartbeat so the step
+          # output shows real build progress instead of only resource stats.
           while kill -0 "$BUILD_PID" 2>/dev/null; do
             echo "$(date -Iseconds) Heartbeat..." >&2
+            echo "----- disk -----" >&2
             df -h >&2
+            echo "----- memory -----" >&2
             free -h >&2
+            echo "----- latest build log (last 25 lines) -----" >&2
+            tail -n 25 "$GITHUB_WORKSPACE/orangefox-build.log" >&2 || true
+            echo "-----" >&2
             sleep 30
           done
 
