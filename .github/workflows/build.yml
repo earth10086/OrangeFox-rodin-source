@@ -462,8 +462,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Removing old build outputs to free disk before compilation..."
+          echo "Removing old build outputs and hosted-toolcache bloat to free disk..."
           rm -rf "$GITHUB_WORKSPACE/OrangeFox/out"
+
+          # Aggressive cleanup of pre-installed GitHub runner bloat that the
+          # Android build does not need. This avoids "no space left" hangs near
+          # the end of compilation.
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /usr/local/share/boost \
+            /usr/share/swift \
+            /usr/local/julia* \
+            /opt/hostedtoolcache \
+            /usr/local/share/powershell \
+            "$AGENT_TOOLSDIRECTORY" \
+            /var/cache/apt/archives/* \
+            /var/lib/apt/lists/*
+          sudo apt-get clean || true
           df -h
 
       - name: Build all OrangeFox release variants
@@ -487,13 +504,20 @@ jobs:
         run: |
           set -eo pipefail
 
+          # Keep the build log in tmpfs so that heavy disk pressure near the
+          # end of the build does not block the heartbeat's ability to read it.
+          # /dev/shm is limited (typically ~7-8 GB on free runners), so if the
+          # log ever grows beyond 5 GB we rotate it to keep the build alive.
+          BUILD_LOG="/dev/shm/orangefox-build.log"
+          rm -f "$BUILD_LOG"
+
           # Run the build in the background and emit a frequent heartbeat to
           # stderr. This keeps the Actions UI alive and lets us see whether
           # the runner is thrashing on swap or has run out of disk. Writing
           # the build log to a file avoids buffering the huge ninja/Soong
           # output through a pipe.
           device/xiaomi/rodin/build-release.sh \
-            > "$GITHUB_WORKSPACE/orangefox-build.log" 2>&1 &
+            > "$BUILD_LOG" 2>&1 &
           BUILD_PID=$!
 
           # Stream the most recent log lines with every heartbeat so the step
@@ -505,17 +529,32 @@ jobs:
             echo "----- memory -----" >&2
             free -h >&2
             echo "----- latest build log (last 25 lines) -----" >&2
-            tail -n 25 "$GITHUB_WORKSPACE/orangefox-build.log" >&2 || true
+            tail -n 25 "$BUILD_LOG" >&2 || true
             echo "-----" >&2
+
+            # Keep the tmpfs log from filling /dev/shm and killing the build.
+            if [ -f "$BUILD_LOG" ]; then
+              log_size_bytes=$(stat -c %s "$BUILD_LOG" 2>/dev/null || echo 0)
+              if [ "$log_size_bytes" -ge $((5 * 1024 * 1024 * 1024)) ]; then
+                echo "Truncating oversized tmpfs build log (preserving old)..." >&2
+                cp -f "$BUILD_LOG" "${BUILD_LOG}.old" || true
+                : > "$BUILD_LOG"
+              fi
+            fi
+
             sleep 30
           done
 
           wait "$BUILD_PID"
           rc=$?
 
+          # Persist the tmpfs log to the workspace for artifact collection.
+          cp -f "$BUILD_LOG" "$GITHUB_WORKSPACE/orangefox-build.log" 2>/dev/null || true
+          cp -f "${BUILD_LOG}.old" "$GITHUB_WORKSPACE/orangefox-build.log.old" 2>/dev/null || true
+
           # Always stream the tail of the log so the step output remains useful.
           echo "===== build-release.sh exited with status $rc =====" >&2
-          tail -n 200 "$GITHUB_WORKSPACE/orangefox-build.log" >&2 || true
+          tail -n 200 "$BUILD_LOG" >&2 || true
 
           exit "$rc"
 
