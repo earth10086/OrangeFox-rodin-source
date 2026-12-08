@@ -68,11 +68,34 @@ jobs:
 
           # Create swap as early as possible. If the runner forbids custom swap
           # there is no point continuing — the Android build will OOM later.
-          SWAPSIZE=12G \
+          SWAPSIZE=16G \
             "$GITHUB_WORKSPACE/device-tree/.github/scripts/setup-swap.sh"
 
           echo "Final runner resources after swap creation:"
           df -h
+          free -h
+
+      - name: Enable zram
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Setting up 4G zram..."
+          if ! sudo modprobe zram num_devices=1; then
+            echo "WARNING: failed to load zram module, continuing without zram" >&2
+            exit 0
+          fi
+
+          echo 4G | sudo tee /sys/block/zram0/disksize >/dev/null
+          sudo mkswap /dev/zram0
+          sudo swapon /dev/zram0
+
+          # Be more willing to swap anonymous pages to zram/disk; this reduces
+          # the chance of the OOM killer terminating the build.
+          echo 80 | sudo tee /proc/sys/vm/swappiness >/dev/null
+
+          echo "zram status:"
+          sudo swapon --show
           free -h
 
       - name: Install host packages
