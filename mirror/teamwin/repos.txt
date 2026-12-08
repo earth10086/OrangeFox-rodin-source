@@ -1,4 +1,0 @@
-# https://github.com/TeamWin
-android_device_qcom_common
-android_external_python3
-external_magisk-prebuilt

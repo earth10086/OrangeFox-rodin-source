@@ -1,2 +1,0 @@
-# Generic GitHub repositories used by the manifest
-phhusson/vendor_lptools
