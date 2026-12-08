@@ -425,32 +425,6 @@ jobs:
           path: adapt-results
           if-no-files-found: warn
 
-      - name: Upload build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: orangefox-build-log
-          path: |
-            orangefox-build.log
-            OrangeFox/out/logs/rodin-lowmem-*.log
-          if-no-files-found: warn
-
-      - name: Diagnose runner state on failure
-        if: failure()
-        shell: bash
-        run: |
-          set +e
-          echo "=== Disk ==="
-          df -h
-          echo "=== Memory ==="
-          free -h
-          echo "=== dmesg tail ==="
-          sudo dmesg -T | tail -n 50 || true
-          echo "=== journalctl tail ==="
-          sudo journalctl -xe -n 50 || true
-          echo "=== process tree ==="
-          ps auxf || true
-
       - name: Free disk space before build
         shell: bash
         run: |
@@ -555,8 +529,39 @@ jobs:
           # Always stream the tail of the log so the step output remains useful.
           echo "===== build-release.sh exited with status $rc =====" >&2
           tail -n 200 "$BUILD_LOG" >&2 || true
+          if [ -f "${BUILD_LOG}.old" ]; then
+            echo "===== rotated build log tail (last 200 lines) =====" >&2
+            tail -n 200 "${BUILD_LOG}.old" >&2 || true
+          fi
 
           exit "$rc"
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangefox-build-log
+          path: |
+            orangefox-build.log
+            orangefox-build.log.old
+            OrangeFox/out/logs/rodin-lowmem-*.log
+          if-no-files-found: warn
+
+      - name: Diagnose runner state on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          echo "=== Disk ==="
+          df -h
+          echo "=== Memory ==="
+          free -h
+          echo "=== dmesg tail ==="
+          sudo dmesg -T | tail -n 50 || true
+          echo "=== journalctl tail ==="
+          sudo journalctl -xe -n 50 || true
+          echo "=== process tree ==="
+          ps auxf || true
 
       - name: Commit updated manifest if adaptation succeeded
         if: steps.adapt.outputs.status == 'success'

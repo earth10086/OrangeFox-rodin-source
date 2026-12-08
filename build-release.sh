@@ -106,7 +106,33 @@ RODIN_SKIP_POST_REPACK=1 "$REPO/build-lowmem.sh" vendorbootimage
 rc=$?
 
 if [ "$rc" -ne 0 ]; then
-    echo "ERROR: OrangeFox compile failed"
+    echo "ERROR: OrangeFox compile failed (rc=$rc)"
+    echo
+    echo "===== BUILD FAILURE DIAGNOSTICS ====="
+    echo "Partition limit (BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE):"
+    grep -E "^BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE" "$REPO/BoardConfig.mk" || true
+    echo
+    echo "Sizes of generated intermediate ramdisk images:"
+    find "$PRODUCT_OUT" -type f \( -name "recovery.cpio*" -o -name "vendor_ramdisk*" -o -name "vendor_boot*" \) -exec ls -lh {} \; 2>/dev/null || true
+    echo
+    echo "Recovery root tree size:"
+    if [ -d "$PRODUCT_OUT/recovery/root" ]; then
+        du -sh "$PRODUCT_OUT/recovery/root" || true
+        echo "Largest files in recovery root:"
+        find "$PRODUCT_OUT/recovery/root" -type f -exec du -h {} \; 2>/dev/null | sort -rh | head -n 20 || true
+    else
+        echo "  $PRODUCT_OUT/recovery/root not found"
+    fi
+    echo
+    echo "Latest lowmem build log tail:"
+    latest_log="$(ls -t "$FOX/out/logs/rodin-lowmem-"*.log 2>/dev/null | head -n1)"
+    if [ -n "$latest_log" ]; then
+        echo "  $latest_log"
+        tail -n 100 "$latest_log" || true
+    else
+        echo "  no rodin-lowmem log found"
+    fi
+    echo
     exit "$rc"
 fi
 
