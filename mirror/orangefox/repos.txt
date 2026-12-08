@@ -1,0 +1,4 @@
+# https://gitlab.com/OrangeFox
+bootable/Recovery
+external/se_omapi
+vendor/recovery

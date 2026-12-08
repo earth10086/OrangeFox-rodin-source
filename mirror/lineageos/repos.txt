@@ -1,0 +1,10 @@
+# https://github.com/LineageOS
+android_external_bash
+android_external_libncurses
+android_external_nano
+android_external_ntfs-3g
+android_hardware_qcom_bootctrl
+android_prebuilts_tools-lineage
+android_vendor_qcom_opensource_display-commonsys-intf
+android_vendor_qcom_opensource_interfaces
+android_vendor_qcom_opensource_vibrator
