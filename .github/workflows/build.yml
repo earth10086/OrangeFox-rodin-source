@@ -86,7 +86,18 @@ jobs:
             exit 0
           fi
 
-          echo 4G | sudo tee /sys/block/zram0/disksize >/dev/null
+          # The free-disk-space action may leave zram0 initialized but not
+          # active. Reset it so we can configure the disksize ourselves.
+          if [ -b /dev/zram0 ]; then
+            sudo swapoff /dev/zram0 2>/dev/null || true
+            echo 1 | sudo tee /sys/block/zram0/reset >/dev/null 2>&1 || true
+          fi
+
+          if ! echo 4G | sudo tee /sys/block/zram0/disksize >/dev/null; then
+            echo "WARNING: failed to configure zram0, continuing without zram" >&2
+            exit 0
+          fi
+
           sudo mkswap /dev/zram0
           sudo swapon /dev/zram0
 
