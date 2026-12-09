@@ -60,6 +60,34 @@ def inspect_container(blob: bytes) -> tuple[int, int]:
     return fdt_start, fdt_length
 
 
+def parse_input(blob: bytes) -> tuple[bytes, bytes, bytes, int, int, bool]:
+    """Return (prefix, embedded_fdt, suffix, fdt_start, fdt_length, is_container)."""
+    if blob[:4] == CONTAINER_MAGIC:
+        fdt_start, fdt_length = inspect_container(blob)
+        prefix = bytes(blob[:fdt_start])
+        embedded = blob[fdt_start:fdt_start + fdt_length]
+        suffix = blob[fdt_start + fdt_length:]
+        return prefix, embedded, suffix, fdt_start, fdt_length, True
+
+    if blob[:4] == FDT_MAGIC:
+        return b"", blob, b"", 0, len(blob), False
+
+    raise DtbError(
+        "input is neither a MediaTek DTB container nor a plain FDT "
+        f"(first bytes: {blob[:4].hex()})"
+    )
+
+
+def verify_output(blob: bytes, fdt_start: int, expected_fdt_length: int, is_container: bool) -> None:
+    if is_container:
+        check_start, check_length = inspect_container(blob)
+        if check_start != fdt_start or check_length != expected_fdt_length:
+            raise DtbError("final container verification failed")
+    else:
+        if blob[:4] != FDT_MAGIC:
+            raise DtbError("final plain FDT verification failed")
+
+
 def property_exists(fdtget: str, dtb: pathlib.Path) -> bool:
     result = subprocess.run(
         [fdtget, "-t", "x", str(dtb), TARGET_NODE, TARGET_PROPERTY],
@@ -111,11 +139,7 @@ def build_recovery_dtb(source: pathlib.Path, destination: pathlib.Path) -> None:
         raise DtbError("missing host tools: " + ", ".join(missing))
 
     original = source.read_bytes()
-    fdt_start, fdt_length = inspect_container(original)
-
-    prefix = bytearray(original[:fdt_start])
-    embedded = original[fdt_start:fdt_start + fdt_length]
-    suffix = original[fdt_start + fdt_length:]
+    prefix, embedded, suffix, fdt_start, fdt_length, is_container = parse_input(original)
 
     with tempfile.TemporaryDirectory(prefix="rodin-recovery-dtb-") as temp:
         work = pathlib.Path(temp)
@@ -177,19 +201,20 @@ def build_recovery_dtb(source: pathlib.Path, destination: pathlib.Path) -> None:
 
         patched_fdt = after.read_bytes()
 
-    final_length = len(prefix) + len(patched_fdt) + len(suffix)
-
-    struct.pack_into(">I", prefix, TOTAL_LENGTH_FIELD, final_length)
-    struct.pack_into(">I", prefix, FDT_LENGTH_FIELD, len(patched_fdt))
+    if is_container:
+        prefix = bytearray(prefix)
+        final_length = len(prefix) + len(patched_fdt) + len(suffix)
+        struct.pack_into(">I", prefix, TOTAL_LENGTH_FIELD, final_length)
+        struct.pack_into(">I", prefix, FDT_LENGTH_FIELD, len(patched_fdt))
+        output = bytes(prefix) + patched_fdt + suffix
+    else:
+        output = patched_fdt
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(prefix + patched_fdt + suffix)
+    destination.write_bytes(output)
 
     completed = destination.read_bytes()
-    check_start, check_length = inspect_container(completed)
-
-    if check_start != fdt_start or check_length != len(patched_fdt):
-        raise DtbError("final container verification failed")
+    verify_output(completed, fdt_start, len(patched_fdt), is_container)
 
     print(f"input_size={len(original)}")
     print(f"embedded_offset={fdt_start}")
