@@ -1,0 +1,25 @@
+From: OrangeFox rodin CI <ci@example.com>
+Date: Wed, 9 Dec 2026 16:57:00 +0800
+Subject: [PATCH] blueprint: hardlink host tools instead of copying
+
+The bootstrap install rule copies every blueprint_go_binary (including
+soong_build) from its intermediate output to HostToolDir().  When the
+binary is large the copy is slow and wastes write IO.  Use a hardlink
+instead, falling back to a regular copy if the hardlink fails.
+
+---
+ bootstrap/bootstrap.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/bootstrap/bootstrap.go b/bootstrap/bootstrap.go
+--- a/bootstrap/bootstrap.go
++++ b/bootstrap/bootstrap.go
+@@ -90,7 +90,7 @@ var (
+ 
+ 	cp = pctx.StaticRule("cp",
+ 		blueprint.RuleParams{
+-			Command:     "cp $in $out",
++			Command:     "cp -l $in $out || cp -f $in $out",
+ 			Description: "cp $out",
+ 		},
+ 		"generator")

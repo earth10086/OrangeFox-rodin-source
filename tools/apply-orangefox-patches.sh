@@ -20,6 +20,7 @@ else
 fi
 RECOVERY_DIR="${TOP_DIR}/bootable/recovery"
 BUILD_DIR="${TOP_DIR}/build/make"
+BLUEPRINT_DIR="${TOP_DIR}/build/blueprint"
 HARDWARE_INTERFACES_DIR="${TOP_DIR}/hardware/interfaces"
 SYSTEM_CORE_DIR="${TOP_DIR}/system/core"
 UPDATE_ENGINE_DIR="${TOP_DIR}/system/update_engine"
@@ -29,6 +30,7 @@ VENDOR_TWRP_DIR="${TOP_DIR}/vendor/twrp"
 RECOVERY_PATCH="${DEVICE_DIR}/patches/bootable-recovery/rodin-complete.patch"
 RECOVERY_AUTO_REFLASH_PATCH="${DEVICE_DIR}/patches/bootable-recovery/0008-recovery-reliably-reflash-OrangeFox-after-AB-ROM.patch"
 BUILD_PATCH="${DEVICE_DIR}/patches/build-make/rodin-complete.patch"
+BLUEPRINT_PATCH="${DEVICE_DIR}/patches/build-blueprint/0001-blueprint-hardlink-host-tools-instead-of-copy.patch"
 BOOTCONTROL_PATCH="${DEVICE_DIR}/patches/hardware-interfaces/rodin-fastbootd-bootcontrol-nonblocking.patch"
 FASTBOOTD_PATCH="${DEVICE_DIR}/patches/system-core/rodin-fastbootd-optional-hals-nonblocking.patch"
 UPDATE_ENGINE_PATCH="${DEVICE_DIR}/patches/system-update-engine/0001-update-engine-fix-rodin-ab-recovery-installation.patch"
@@ -76,6 +78,7 @@ apply_patch_once "${HARDWARE_INTERFACES_DIR}" "${BOOTCONTROL_PATCH}" "BootContro
 apply_patch_once "${SYSTEM_CORE_DIR}" "${FASTBOOTD_PATCH}" "fastbootd non-blocking HAL lookup"
 
 apply_patch_once "${BUILD_DIR}" "${BUILD_PATCH}" "OrangeFox build/make"
+apply_patch_once "${BLUEPRINT_DIR}" "${BLUEPRINT_PATCH}" "Blueprint host tool hardlink install"
 
 if recovery_complete_markers_present; then
     echo "OrangeFox recovery patch is already integrated (verified source markers)"
