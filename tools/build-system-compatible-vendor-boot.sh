@@ -85,28 +85,27 @@ trap 'rm -rf "$WORK"' EXIT
 
 # The prebuilt is Zstd-compressed for repository efficiency, but mkbootimg
 # does not consume Zstd directly and would embed the .zst file verbatim.
-# Decompress to a raw cpio, then re-compress with lz4 so mkbootimg stores a
-# bootloader-readable ramdisk that fits within the partition limit.
+# The raw platform ramdisk is too large to fit inside the 64 MiB vendor_boot
+# partition together with the OrangeFox recovery fragment when re-compressed
+# with lz4. Use gzip (bootloader permitting) and drop the stock recovery
+# binary, which is not used when the recovery fragment carries OrangeFox.
 zstd -d -q -f \
     "$PLATFORM" \
     -o "$WORK/platform.cpio"
 
-platform_lz4() {
-    "$LZ4" -l -12 --favor-decSpeed -f "$1" "$2" >/dev/null
-}
+mkdir -p "$WORK/platform"
+(
+    cd "$WORK/platform"
+    cpio -idm --quiet --no-absolute-filenames \
+        < "$WORK/platform.cpio"
+)
 
-platform_lz4 "$WORK/platform.cpio" "$WORK/platform.cpio.lz4"
-ACTIVE_PLATFORM="$WORK/platform.cpio.lz4"
+# Remove the stock recovery binary; OrangeFox lives in the recovery fragment.
+if [ -f "$WORK/platform/system/bin/recovery" ]; then
+    rm -f "$WORK/platform/system/bin/recovery"
+fi
 
 if [ "$AVB_MODE" = disabled ]; then
-    mkdir -p "$WORK/platform"
-
-    (
-        cd "$WORK/platform"
-        cpio -idm --quiet --no-absolute-filenames \
-            < "$WORK/platform.cpio"
-    )
-
     FSTAB="$WORK/platform/first_stage_ramdisk/fstab.mt6899"
 
     sed -E -i \
@@ -121,13 +120,13 @@ if [ "$AVB_MODE" = disabled ]; then
         echo "failed to disable AVB in first-stage fstab" >&2
         exit 1
     fi
-
-    "$MKBOOTFS" "$WORK/platform" \
-        > "$WORK/platform-disabled.cpio"
-
-    platform_lz4 "$WORK/platform-disabled.cpio" "$WORK/platform-disabled.cpio.lz4"
-    ACTIVE_PLATFORM="$WORK/platform-disabled.cpio.lz4"
 fi
+
+"$MKBOOTFS" "$WORK/platform" \
+    > "$WORK/platform-repacked.cpio"
+
+gzip -9 -f "$WORK/platform-repacked.cpio"
+ACTIVE_PLATFORM="$WORK/platform-repacked.cpio.gz"
 
 "$LZ4" -d -f \
     "$RECOVERY" \
@@ -198,7 +197,7 @@ rm -f \
 
 echo "===== UNIFIED HOS COMPLETE ====="
 echo "AVB:          $AVB_MODE"
-echo "PLATFORM:     $PLATFORM_SIZE bytes LZ4"
+echo "PLATFORM:     $PLATFORM_SIZE bytes gzip"
 echo "RECOVERY:     $RECOVERY_SIZE bytes LZ4"
 echo "VENDOR_BOOT:  $VENDOR_BOOT_SIZE bytes"
 echo "OUTPUT:       $OUTPUT_IMAGE"
