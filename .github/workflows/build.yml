@@ -519,8 +519,10 @@ jobs:
             sleep 30
           done
 
-          wait "$BUILD_PID"
-          rc=$?
+          # Capture the build exit code without triggering set -e, so the log
+          # is always persisted and streamed even when the build fails.
+          rc=0
+          wait "$BUILD_PID" || rc=$?
 
           # Persist the tmpfs log to the workspace for artifact collection.
           cp -f "$BUILD_LOG" "$GITHUB_WORKSPACE/orangefox-build.log" 2>/dev/null || true

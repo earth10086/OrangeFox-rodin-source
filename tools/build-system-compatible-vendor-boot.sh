@@ -83,14 +83,20 @@ check_hash "$DTB" "$DTB_SHA"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/rodin-unified-hos.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-# Always feed mkbootimg a raw cpio. The prebuilt is Zstd-compressed for
-# repository efficiency, but mkbootimg does not consume Zstd directly and
-# would mis-identify or truncate the platform ramdisk if passed the .zst file.
+# The prebuilt is Zstd-compressed for repository efficiency, but mkbootimg
+# does not consume Zstd directly and would embed the .zst file verbatim.
+# Decompress to a raw cpio, then re-compress with lz4 so mkbootimg stores a
+# bootloader-readable ramdisk that fits within the partition limit.
 zstd -d -q -f \
     "$PLATFORM" \
     -o "$WORK/platform.cpio"
 
-ACTIVE_PLATFORM="$WORK/platform.cpio"
+platform_lz4() {
+    "$LZ4" -l -12 --favor-decSpeed -f "$1" "$2" >/dev/null
+}
+
+platform_lz4 "$WORK/platform.cpio" "$WORK/platform.cpio.lz4"
+ACTIVE_PLATFORM="$WORK/platform.cpio.lz4"
 
 if [ "$AVB_MODE" = disabled ]; then
     mkdir -p "$WORK/platform"
@@ -119,7 +125,8 @@ if [ "$AVB_MODE" = disabled ]; then
     "$MKBOOTFS" "$WORK/platform" \
         > "$WORK/platform-disabled.cpio"
 
-    ACTIVE_PLATFORM="$WORK/platform-disabled.cpio"
+    platform_lz4 "$WORK/platform-disabled.cpio" "$WORK/platform-disabled.cpio.lz4"
+    ACTIVE_PLATFORM="$WORK/platform-disabled.cpio.lz4"
 fi
 
 "$LZ4" -d -f \
@@ -191,7 +198,7 @@ rm -f \
 
 echo "===== UNIFIED HOS COMPLETE ====="
 echo "AVB:          $AVB_MODE"
-echo "PLATFORM:     $PLATFORM_SIZE bytes raw cpio"
+echo "PLATFORM:     $PLATFORM_SIZE bytes LZ4"
 echo "RECOVERY:     $RECOVERY_SIZE bytes LZ4"
 echo "VENDOR_BOOT:  $VENDOR_BOOT_SIZE bytes"
 echo "OUTPUT:       $OUTPUT_IMAGE"
