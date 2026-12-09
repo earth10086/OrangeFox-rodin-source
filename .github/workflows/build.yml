@@ -175,15 +175,14 @@ jobs:
           rm -f "$GITHUB_WORKSPACE/adapt-attempt.log"
           df -h
 
-      - name: Restore OrangeFox source cache
-        id: cache-orangefox
+      - name: Restore OrangeFox .repo cache
+        id: cache-orangefox-repo
         uses: actions/cache/restore@v4
         with:
-          path: OrangeFox
-          key: orangefox-source-${{ hashFiles('device-tree/manifests/orangefox-fox_14.1-pinned.xml') }}
+          path: OrangeFox/.repo
+          key: orangefox-repo-${{ hashFiles('device-tree/manifests/orangefox-fox_14.1-pinned.xml') }}
 
       - name: Sync OrangeFox from pinned manifest
-        if: steps.cache-orangefox.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -227,7 +226,11 @@ jobs:
           # actually need). If any remote does not support partial clone, fall back
           # to a regular full clone. Do NOT use --depth=1 globally: repo/adapt need
           # to resolve peeled refs and pinned commits, and shallow clones break that.
-          if repo init "${REPO_INIT_ARGS[@]}" --partial-clone --clone-filter=blob:none; then
+          if [ -d "$GITHUB_WORKSPACE/OrangeFox/.repo" ]; then
+            # An existing .repo was restored from cache; just re-init with the
+            # pinned manifest so repo sync can do a fast incremental update.
+            repo init "${REPO_INIT_ARGS[@]}"
+          elif repo init "${REPO_INIT_ARGS[@]}" --partial-clone --clone-filter=blob:none; then
             echo "Partial clone init succeeded"
           else
             echo "Partial clone init failed, falling back to full clone..."
@@ -269,13 +272,13 @@ jobs:
           rm -rf "$GITHUB_WORKSPACE/manifest-repo"
           df -h
 
-      - name: Save OrangeFox source cache
-        if: steps.cache-orangefox.outputs.cache-hit != 'true'
+      - name: Save OrangeFox .repo cache
+        if: steps.cache-orangefox-repo.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
-          path: OrangeFox
-          key: orangefox-source-${{ hashFiles('device-tree/manifests/orangefox-fox_14.1-pinned.xml') }}
+          path: OrangeFox/.repo
+          key: orangefox-repo-${{ hashFiles('device-tree/manifests/orangefox-fox_14.1-pinned.xml') }}
 
       - name: Copy rodin device tree
         shell: bash
