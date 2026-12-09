@@ -85,10 +85,9 @@ trap 'rm -rf "$WORK"' EXIT
 
 # The prebuilt is Zstd-compressed for repository efficiency, but mkbootimg
 # does not consume Zstd directly and would embed the .zst file verbatim.
-# The raw platform ramdisk is too large to fit inside the 64 MiB vendor_boot
-# partition together with the OrangeFox recovery fragment when re-compressed
-# with lz4. Use gzip (bootloader permitting) and drop the stock recovery
-# binary, which is not used when the recovery fragment carries OrangeFox.
+# Decompress to a raw cpio, unpack, drop files that are not needed by the
+# OrangeFox recovery fragment, then re-pack with mkbootfs and lz4 so the
+# platform ramdisk fits inside the 64 MiB vendor_boot partition.
 zstd -d -q -f \
     "$PLATFORM" \
     -o "$WORK/platform.cpio"
@@ -103,6 +102,30 @@ mkdir -p "$WORK/platform"
 # Remove the stock recovery binary; OrangeFox lives in the recovery fragment.
 if [ -f "$WORK/platform/system/bin/recovery" ]; then
     rm -f "$WORK/platform/system/bin/recovery"
+fi
+
+# A/B sideload is handled by OrangeFox, not the platform ramdisk.
+if [ -f "$WORK/platform/system/bin/update_engine_sideload" ]; then
+    rm -f "$WORK/platform/system/bin/update_engine_sideload"
+fi
+
+# The full Mediatek DRM/MML display stack is not required for recovery mode;
+# OrangeFox renders via simplefb. Drop the main modules and their load entries
+# to keep the lz4-compressed platform ramdisk under the partition limit.
+for ko in \
+    "$WORK/platform/lib/modules/mediatek-drm.ko" \
+    "$WORK/platform/lib/modules/mtk-mml.ko" \
+    "$WORK/platform/lib/modules/mtk-mml-mt6899.ko"; do
+    if [ -f "$ko" ]; then
+        rm -f "$ko"
+    fi
+done
+
+MODULES_LOAD="$WORK/platform/lib/modules/modules.load.recovery"
+if [ -f "$MODULES_LOAD" ]; then
+    sed -E -i \
+        '/^(mtk-mml\.ko|mtk-mml-mt6899\.ko|mediatek-drm\.ko)$/d' \
+        "$MODULES_LOAD"
 fi
 
 if [ "$AVB_MODE" = disabled ]; then
@@ -125,8 +148,11 @@ fi
 "$MKBOOTFS" "$WORK/platform" \
     > "$WORK/platform-repacked.cpio"
 
-gzip -9 -f "$WORK/platform-repacked.cpio"
-ACTIVE_PLATFORM="$WORK/platform-repacked.cpio.gz"
+"$LZ4" -l -12 --favor-decSpeed -f \
+    "$WORK/platform-repacked.cpio" \
+    "$WORK/platform-repacked.cpio.lz4" >/dev/null
+
+ACTIVE_PLATFORM="$WORK/platform-repacked.cpio.lz4"
 
 "$LZ4" -d -f \
     "$RECOVERY" \
@@ -197,7 +223,7 @@ rm -f \
 
 echo "===== UNIFIED HOS COMPLETE ====="
 echo "AVB:          $AVB_MODE"
-echo "PLATFORM:     $PLATFORM_SIZE bytes gzip"
+echo "PLATFORM:     $PLATFORM_SIZE bytes lz4"
 echo "RECOVERY:     $RECOVERY_SIZE bytes LZ4"
 echo "VENDOR_BOOT:  $VENDOR_BOOT_SIZE bytes"
 echo "OUTPUT:       $OUTPUT_IMAGE"
